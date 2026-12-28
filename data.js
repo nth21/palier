@@ -42,3 +42,17 @@ export const PROGRAM = {
   A: [['presse', 3], ['dchalt', 3], ['tirage', 3], ['legcurl', 3], ['elevlat', 2], ['curl', 2]],
   B: [['goblet', 3], ['devmachine', 3], ['rowing', 3], ['sdtr', 3], ['triceps', 2], ['planche', 3]],
 };
+
+// Zones allumées sur la silhouette, et cadrage du gros plan pendant la séance.
+const HAUT = '60 90 604 586', HAUT_DOS = '784 90 604 586', BAS_DOS = '834 640 504 490';
+export const MUSCLES = {
+  'Cuisses': { front: ['quadriceps'], view: 'front', box: '110 540 504 480' },
+  'Pectoraux': { front: ['chest'], view: 'front', box: HAUT },
+  'Dos': { back: ['upper-back', 'trapezius'], view: 'back', box: HAUT_DOS },
+  'Arrière des cuisses': { back: ['hamstring', 'gluteal'], view: 'back', box: BAS_DOS },
+  'Fessiers': { back: ['gluteal'], view: 'back', box: BAS_DOS },
+  'Épaules': { front: ['deltoids'], back: ['deltoids'], view: 'front', box: HAUT },
+  'Biceps': { front: ['biceps'], view: 'front', box: '60 200 604 586' },
+  'Triceps': { back: ['triceps'], view: 'back', box: '784 200 604 586' },
+  'Abdominaux': { front: ['abs', 'obliques'], view: 'front', box: '110 300 504 490' },
+};

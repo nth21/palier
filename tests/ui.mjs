@@ -9,35 +9,37 @@ const url = `http://localhost:${srv.address().port}/palier/`;
 const br = await chromium.launch(), errs = [];
 const ctx = await br.newContext({ ...devices['iPhone 13'], locale: 'fr-FR', timezoneId: 'Europe/Paris' }), p = await ctx.newPage();
 p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-const shot = n => p.screenshot({ path: `${out}/${n}.png` }), btn = n => p.getByRole('button', { name: n, exact: true });
+const shot = async n => { await p.evaluate(() => document.querySelector('#toast').style.transition = 'none'); return p.screenshot({ path: `${out}/${n}.png` }); }, btn = n => p.getByRole('button', { name: n, exact: true });
 const noOverflow = async n => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'débordement ' + n);
 await p.goto(url); await shot('0-installer'); await btn('Continuer dans le navigateur').click(); await btn('Créer mon programme').click(); await p.getByText('Entre une taille').waitFor();
 await p.getByLabel('Taille').fill('1,80'); await p.getByLabel('Poids (kg)').fill('70'); await shot('0-profil'); await noOverflow('profil'); await btn('Créer mon programme').click(); await shot('1-accueil'); await noOverflow('accueil');
-await btn('Commencer la séance').click(); await shot('2-serie');
-await p.getByRole('button', { name: 'Choisir 45 kg' }).click(); await btn('Plus').click(); await btn('Valider la série 1').click();
+await btn('Commencer').click(); await shot('2-serie');
+await btn('Plus lourd').click(); await btn('Une répétition de plus').click(); await btn('Valider la série 1').click();
 assert.match(await p.locator('.set.done').innerText(), /45 kg × 9/); assert.ok(await p.locator('#timer').isVisible()); await shot('3-repos');
-await p.reload(); await btn('Reprendre la séance').click(); assert.equal(await p.locator('.set.done').count(), 1);
-await p.locator('.set.done').click(); await btn('Moins').click(); await btn('Corriger la série 1').click(); assert.match(await p.locator('.set.done').innerText(), /× 8/);
+await p.reload(); await btn('Reprendre').click(); assert.equal(await p.locator('.set.done').count(), 1);
+await p.locator('.set.done').click(); await btn('Une répétition de moins').click(); await btn('Corriger la série 1').click(); assert.match(await p.locator('.set.done').innerText(), /× 8/);
 await btn('Valider la série 2').click(); await btn('Exercice suivant').click();
 await btn('Voir l’exercice').click(); await p.waitForTimeout(300); await shot('4-exercice'); await btn('Développé machine').click(); assert.match(await p.locator('#app h1').innerText(), /machine/);
-await p.locator('.plate.on').click(); await p.locator('dialog input').fill('22,5'); await btn('Choisir').click(); assert.match(await p.locator('.plate.on').innerText(), /22,5/);
+await p.locator('[data-act=type]').click(); await p.locator('dialog input').fill('22,5'); await btn('Choisir').click(); assert.match(await p.locator('[data-act=type]').innerText(), /22,5/);
 for (let i = 1; i < 6; i++) { for (let k = 1; k < 3; k++) await btn(`Valider la série ${k}`).click(); if (i < 5) await btn('Exercice suivant').click(); }
 await btn('Terminer la séance').click(); assert.match(await p.locator('#app h1').innerText(), /terminée/); await shot('5-bilan');
 await btn('Retour à l’accueil').click(); assert.equal((await p.locator('#app h1').innerText()).trim(), 'Séance B');
 // gainage : chrono qui valide la série
-await btn('Commencer la séance').click(); await p.locator('.pips button').last().click(); await btn('Lancer le chrono').click(); await p.evaluate(() => { const d = Date.now; Date.now = () => d() + 28e3; }); await p.locator('.set.done').waitFor({ timeout: 5000 }); await shot('6-gainage');
-await btn('Retour à l’accueil').click(); await btn('Reprendre la séance').click(); await btn('Terminer la séance').click(); await btn('Terminer la séance').last().click(); await btn('Retour à l’accueil').click();
+await btn('Commencer').click(); await p.locator('.pips button').last().click(); await btn('Lancer le chrono').click(); await p.evaluate(() => { const d = Date.now; Date.now = () => d() + 28e3; }); await p.locator('.set.done').waitFor({ timeout: 5000 }); await shot('6-gainage');
+await btn('Retour à l’accueil').click(); await btn('Reprendre').click(); await btn('Terminer la séance').click(); await btn('Terminer la séance').last().click(); await btn('Retour à l’accueil').click();
 // historique fourni par restauration
-await btn('Réglages').click(); await btn('Modifier mon profil').click(); assert.equal(await p.getByLabel('Taille').inputValue(), '180'); await p.getByText('Expert').click(); await btn('Enregistrer').click(); assert.match(await p.locator('#app').innerText(), /4 × 5 à 8/);
+await btn('Toi').click(); await p.getByRole('button', { name: /Ton profil/ }).click(); assert.equal(await p.getByLabel('Taille').inputValue(), '180'); await p.getByText('Expert').click(); await btn('Enregistrer').click(); assert.match(await p.locator('#app').innerText(), /4 × 5 à 8/);
 const D = 864e5, now = Date.now(), S = { v: 1, profile: { h: 180, level: 'debutant', goal: 'masse' }, sessions: [], body: [0, 1, 2, 3, 4, 5, 6].map(i => ({ t: now - (6 - i) * 5 * D, kg: 70 + i * .2 })) };
 for (let i = 0; i < 14; i++) S.sessions.push({ t: now - (14 - i) * 2.3 * D, type: i % 2 ? 'B' : 'A', entries: (i % 2 ? ['goblet', 'devmachine', 'rowing'] : ['presse', 'dchalt', 'tirage']).map(ex => ({ ex, base: ex, planned: 3, sets: [12, 12, 12].map(r => ({ w: 20 + Math.floor(i / 3) * 5, r })) })) });
-await btn('Réglages').click(); await p.waitForTimeout(300); await shot('7-reglages'); await p.locator('#file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(S)) }); await btn('Remplacer mes données').click();
-await p.getByRole('button', { name: 'Progrès' }).click(); await p.waitForTimeout(3800); await shot('8-progres'); await noOverflow('progrès');
+await btn('Toi').click(); await shot('7-toi'); await p.locator('#file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(S)) }); await btn('Remplacer mes données').click();
+await p.getByRole('button', { name: 'Progrès' }).click(); await p.evaluate(() => document.querySelector('#toast').classList.remove('on')); await p.waitForTimeout(400); await shot('8-progres'); await noOverflow('progrès');
 await p.getByRole('button', { name: /Presse à cuisses/ }).click(); await p.waitForTimeout(300); await shot('9-courbe'); await p.locator('.hit').first().click({ force: true }); await btn('Fermer').click();
-await btn('Poids').click(); await p.locator('input[name=kg]').fill('71,4'); await btn('Ajouter').click(); assert.match(await p.locator('#app h1').innerText(), /71,4/); await p.waitForTimeout(3800); await shot('10-poids'); await noOverflow('poids');
+await btn('Toi').click(); await p.locator('input[name=kg]').fill('71,4'); await btn('Ajouter').click(); assert.match(await p.locator('#app h1').innerText(), /71,4/); await p.evaluate(() => document.querySelector('#toast').classList.remove('on')); await p.waitForTimeout(400); await shot('10-poids'); await noOverflow('poids');
 await p.getByRole('button', { name: 'Programme' }).click(); await shot('11-programme'); await noOverflow('programme');
 // hors connexion
-await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(500); srv.closeAllConnections(); srv.close(); await ctx.setOffline(true); await p.reload(); assert.match(await p.locator('#app h1').innerText(), /Séance/); assert.ok(await p.evaluate(() => document.fonts.ready.then(() => document.fonts.check('16px Archivo'))));
+await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(500); srv.closeAllConnections(); srv.close(); await ctx.setOffline(true); await p.reload(); assert.match(await p.locator('#app h1').innerText(), /Séance/); assert.ok(await p.evaluate(() => document.fonts.ready.then(() => document.fonts.check('16px Instrument'))));
 // petit téléphone
-await p.setViewportSize({ width: 320, height: 568 }); await btn('Commencer la séance').click(); await noOverflow('320'); await shot('12-petit');
+await p.setViewportSize({ width: 320, height: 568 }); await btn('Commencer').click(); await noOverflow('320'); await shot('12-petit'); const bb = await p.locator('.btn[data-act=ok]').boundingBox(); assert.ok(bb.y + bb.height <= 568, 'bouton hors écran');
+// taille réelle d'un iPhone, app installée
+await p.setViewportSize({ width: 390, height: 844 }); await btn('Valider la série 1').click(); await p.waitForTimeout(800); await shot('13-repos'); await btn('Passer').click(); await btn('Valider la série 2').click(); await btn('Passer').click(); await p.waitForTimeout(800); await shot('14-chaud'); await p.locator('.pips button').nth(1).click(); await p.waitForTimeout(800); await shot('15-pecs'); await p.locator('.pips button').nth(2).click(); await p.waitForTimeout(800); await shot('16-dos'); await btn('Retour à l’accueil').click(); await shot('17-accueil');
 assert.deepEqual(errs.filter(e => !/ERR_INTERNET_DISCONNECTED/.test(e)), []); console.log('Parcours complet OK'); await br.close(); 

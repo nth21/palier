@@ -72,7 +72,7 @@ export function recommend(st, ex, now = Date.now()) {
     if (w < l.w) return { w, r: d.lo, tag: 'moins', why: 'Plus de trois semaines sans cet exercice : on reprend un peu plus léger.' };
   }
   if (l.reps.length >= last.planned && l.reps.every(r => r >= d.hi)) {
-    return { w: round(l.w + step), r: d.lo, tag: 'plus', why: `${d.hi} répétitions partout : tu peux monter.` };
+    return { w: round(l.w + step), r: d.lo, tag: 'plus', why: `Objectif atteint : tu peux monter.` };
   }
   if (l.reps.every(r => r < d.lo)) {
     const w = lighter(l.w, step);

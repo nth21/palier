@@ -4,4 +4,4 @@ App web de suivi de musculation, installable sur téléphone et utilisable hors 
 - `data.js` : exercices et programme ; `logic.js` : progression ; `app.js` : écrans ; `sw.js` : hors connexion.
 - Tests : `npm test` puis `NODE_PATH=$(npm root -g) node tests/ui.mjs /tmp/captures`.
 - À chaque publication, augmenter `VERSION` dans `sw.js`, sinon les téléphones gardent l'ancienne version.
-- Police Archivo sous licence OFL (`docs/LICENCE-police-Archivo.txt`).
+- `body.js` : silhouette (MIT). Police Instrument Sans (OFL). Licences dans `docs/`.
