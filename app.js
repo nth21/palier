@@ -46,14 +46,14 @@ const mobile = () => /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
 const pick = (name, v, cur, t, sub = '') => `<label class="pick"><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span><b>${t}</b>${sub ? `<span class="soft small">${sub}</span>` : ''}</span></label>`;
 function profil() {
   const p = st.profile, kg = st.body.at(-1)?.kg, v = form || { h: p?.h ?? '', kg: kg ? f(kg) : '', level: p?.level ?? 'debutant', goal: p?.goal ?? 'masse' };
-  return `<h1>${p ? 'Ton profil' : 'Bienvenue sur Cran'}</h1><p class="soft" style="margin-top:8px">${p ? 'Les prochaines charges conseillées suivront ces réglages. Ton historique est conservé.' : 'Quelques infos pour adapter tes charges et tes répétitions. Elles restent sur ton téléphone.'}</p>
+  return `<h1>${p ? 'Ton profil' : 'Bienvenue sur MONS'}</h1><p class="soft" style="margin-top:8px">${p ? 'Les prochaines charges conseillées suivront ces réglages. Ton historique est conservé.' : 'Quelques infos pour adapter tes charges et tes répétitions. Elles restent sur ton téléphone.'}</p>
   <form data-form="profile"><div class="duo"><label>Taille (cm)<input name="h" inputmode="numeric" autocomplete="off" value="${v.h}" placeholder="175"></label><label>Poids (kg)<input name="kg" inputmode="decimal" autocomplete="off" value="${v.kg}" placeholder="70"></label></div>
   <fieldset><legend>Ton niveau</legend>${Object.entries(L.LEVELS).map(([k, l]) => pick('level', k, v.level, l.name, l.about)).join('')}</fieldset>
   <fieldset><legend>Ton objectif</legend>${pick('goal', 'masse', v.goal, 'Prendre de la masse')}${pick('goal', 'stable', v.goal, 'Me muscler en gardant mon poids')}</fieldset>
   <button class="btn">${p ? 'Enregistrer' : 'Créer mon programme'}</button></form>${p ? '<button class="link" data-act="cancelProfile">Annuler</button>' : '<button class="link mid" data-act="restore">J’ai déjà une sauvegarde</button>'}`;
 }
 let editing = false;
-const welcome = () => `<h1>Installe Cran sur ton téléphone</h1><p class="soft" style="margin-top:8px">Fais-le avant de commencer, pour garder tes séances au même endroit.</p>${steps()}<button class="link" data-act="skipInstall">Continuer dans le navigateur</button>`;
+const welcome = () => `<h1>Installe MONS sur ton téléphone</h1><p class="soft" style="margin-top:8px">Fais-le avant de commencer, pour garder tes séances au même endroit.</p>${steps()}<button class="link" data-act="skipInstall">Continuer dans le navigateur</button>`;
 
 function home() {
   const a = st.active, type = a ? a.type : picked.type || L.nextType(st), n = L.thisWeek(st), items = a ? a.entries : L.plan(st, type);
@@ -62,7 +62,7 @@ function home() {
   <p class="soft" style="margin-top:4px">${PROGRAM[type]?.about || ''}</p>
   ${a ? '' : `<div class="seg" role="group" aria-label="Choisir la séance">${Object.keys(PROGRAM).map(k => `<button data-act="other" data-v="${k}" aria-pressed="${k === type}">${PROGRAM[k].name}</button>`).join('')}</div>`}
   ${duo(items.map(e => [e.ex, a ? .35 + .65 * Math.min(1, e.sets.length / e.planned) : 1]))}
-  ${!standalone() ? `<div class="panel note"><p>Installe Cran avant de commencer, pour garder tes données au même endroit.</p><button class="link" data-act="install">Voir comment installer</button></div>` : ''}
+  ${!standalone() ? `<div class="panel note"><p>Installe MONS avant de commencer, pour garder tes données au même endroit.</p><button class="link" data-act="install">Voir comment installer</button></div>` : ''}
   <ul class="panel list">${items.map(e => { const r = L.recommend(st, e.ex); return `<li><button class="item" data-act="how" data-v="${e.ex}"><span><b>${EX[e.ex].name}</b><span class="soft small">${e.planned} × ${range(e.ex)}</span></span><span class="right num ${r.tag === 'plus' ? 'up' : ''}">${r.tag === 'plus' ? '<span class="arrow" aria-label="en hausse">↑</span>' : ''}${big(e.ex, r)}</span></button></li>`; }).join('')}</ul>
   ${due ? `<div class="panel note"><p>Six séances sans sauvegarde. Garde une copie de tes données.</p><button class="link" data-act="backup">Sauvegarder maintenant</button></div>` : ''}`;
 }
@@ -155,7 +155,7 @@ function corps() {
   <h2>Tes repères</h2><ul class="panel list">${stable ? '' : `<li class="item"><span>Prise de poids par semaine</span><b class="num right">${b.target[0]} à ${b.target[1]} g</b></li>`}<li class="item"><span>Protéines par jour<span class="soft small" style="display:block">100 g de poulet cuit : 30 g. 3 œufs : 19 g. 200 g de skyr : 20 g.</span></span><b class="num right">${b.protein[0]} à ${b.protein[1]} g</b></li></ul>` : ''}
   <h2>Réglages</h2><ul class="panel list">${row('profile', 'Ton profil', `${p.h} cm, ${L.levelOf(st).name.toLowerCase()}, ${p.goal === 'stable' ? 'garder ton poids' : 'prise de masse'}`)}${row('share', 'Partager l’app avec un ami')}${row('backup', 'Sauvegarder mes données', 'Elles sont uniquement sur ce téléphone.')}${row('restore', 'Restaurer une sauvegarde')}${standalone() ? '' : row('install', 'Installer l’app')}</ul>
   ${b ? `<h2>Pesées</h2><ul class="panel list">${st.body.map((x, i) => `<li class="row"><span class="item">${day(x.t)}</span><span class="num" style="margin-left:auto">${f(x.kg)} kg</span><button class="icon soft" data-act="delBody" data-v="${i}" aria-label="Supprimer la pesée du ${day(x.t)}">${icon(I.x)}</button></li>`).reverse().slice(0, 12).join('')}</ul>` : ''}
-  <p class="soft small" style="margin:24px 4px 0">Cran donne des repères généraux, pas un avis médical.</p><button class="link" data-act="wipe">Effacer toutes mes données</button>`;
+  <p class="soft small" style="margin:24px 4px 0">MONS donne des repères généraux, pas un avis médical.</p><button class="link" data-act="wipe">Effacer toutes mes données</button>`;
 }
 
 const VIEWS = { seance: home, programme, progres, corps };
@@ -213,10 +213,10 @@ function past(i) {
 function steps() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), and = /Android/.test(navigator.userAgent);
   const A = `<h2>Sur iPhone</h2><ol class="how"><li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager (un carré avec une flèche vers le haut). S’il n’apparaît pas, touche d’abord les trois points.</li><li>Fais défiler et choisis « Sur l’écran d’accueil », puis « Ajouter ».</li></ol>`;
-  const B = `<h2>Sur Android</h2>${installEvt ? '<button class="btn" data-act="doInstall">Installer Cran</button>' : '<ol class="how"><li>Ouvre cette page dans Chrome.</li><li>Touche les trois points en haut à droite.</li><li>Choisis « Ajouter à l’écran d’accueil », puis « Installer ».</li></ol>'}`;
-  return `${ios ? A : and ? B : A + B}<p class="soft">Ouvre ensuite Cran depuis son icône : c’est là que tes données seront gardées.</p>`;
+  const B = `<h2>Sur Android</h2>${installEvt ? '<button class="btn" data-act="doInstall">Installer MONS</button>' : '<ol class="how"><li>Ouvre cette page dans Chrome.</li><li>Touche les trois points en haut à droite.</li><li>Choisis « Ajouter à l’écran d’accueil », puis « Installer ».</li></ol>'}`;
+  return `${ios ? A : and ? B : A + B}<p class="soft">Ouvre ensuite MONS depuis son icône : c’est là que tes données seront gardées.</p>`;
 }
-const install = () => open(['<h1>Installer Cran</h1>', steps()]);
+const install = () => open(['<h1>Installer MONS</h1>', steps()]);
 function confirmSheet(title, text, act, label, v = '') { open([`<h1>${title}</h1>`, `<p class="soft" style="margin:12px 0 20px">${text}</p><button class="btn" data-act="${act}" data-v="${v}">${label}</button><button class="btn quiet" data-act="close" style="margin-top:10px">Annuler</button>`]); }
 
 /* ---------- minuteur ---------- */
@@ -250,7 +250,7 @@ function validate() {
   if (finished) stopTimer(); else startTimer(EX[e.ex].rest);
 }
 async function backup() {
-  const { active, ...data } = st, name = `cran-${new Date().toLocaleDateString('sv-SE')}.json`, file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+  const { active, ...data } = st, name = `mons-${new Date().toLocaleDateString('sv-SE')}.json`, file = new File([JSON.stringify(data)], name, { type: 'application/json' });
   const mobile = navigator.maxTouchPoints > 0;
   if (mobile && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; dl(file); } } else dl(file);
   st.backupCount = st.sessions.length; save(); toast('Sauvegarde créée'); render();
@@ -310,7 +310,7 @@ const ACT = {
   cancelProfile: () => { editing = false; form = null; render(); },
   share: async () => {
     const url = new URL('./', location.href).href;
-    if (navigator.share) { try { await navigator.share({ title: 'Cran', text: 'On s’entraîne avec la même app : ouvre le lien, installe-la et entre ton profil.', url }); } catch { /* partage annulé */ } }
+    if (navigator.share) { try { await navigator.share({ title: 'MONS', text: 'On s’entraîne avec la même app : ouvre le lien, installe-la et entre ton profil.', url }); } catch { /* partage annulé */ } }
     else try { await navigator.clipboard.writeText(url); sheet.close(); toast('Lien copié'); } catch { toast(url); }
   },
   doInstall: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; sheet.close(); render(); },
