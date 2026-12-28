@@ -68,6 +68,9 @@ dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(
 .field{display:flex;gap:10px;margin-top:12px}.field input{flex:1;min-width:0;height:56px;border-radius:10px;border:2px solid var(--line);background:var(--deep);padding:0 14px;font-size:22px}
 .field .btn{width:auto}
 .chart{width:100%;display:block;margin:12px 0 4px;overflow:visible}.chart text{fill:var(--mist);font-size:12px}.chart .hit{fill:transparent;cursor:pointer}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0}.duo label{font-weight:600}.duo input{display:block;width:100%;height:56px;margin-top:6px;border-radius:10px;border:2px solid var(--line);background:var(--deep);padding:0 14px;font-size:22px}
+fieldset{border:0;padding:0;margin:0 0 24px}legend{font-weight:650;font-size:18px;margin-bottom:8px}
+.pick{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 14px;border-radius:10px;background:var(--steel);margin-bottom:8px}.pick input{width:22px;height:22px;accent-color:var(--coral);flex:none}.pick b,.pick .soft{display:block}.pick:has(:checked){outline:2px solid var(--ice)}
 #toast{position:fixed;left:20px;right:20px;top:calc(env(safe-area-inset-top) + 12px);margin:auto;max-width:440px;background:var(--ice);color:var(--navy);border-radius:10px;padding:14px 16px;font-weight:600;transform:translateY(-160%);transition:transform .2s;z-index:9;pointer-events:none}
 #toast.on{transform:none}
 @media (max-height:700px){#app{padding-top:calc(env(safe-area-inset-top) + 10px)}.pips{margin:4px 0 8px}.plate{height:36px}.plate.on{height:48px}.rig{margin:8px 0 12px}.sets{margin:10px 0}.session h1{font-size:28px}}

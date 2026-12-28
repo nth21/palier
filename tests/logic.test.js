@@ -49,3 +49,20 @@ test('sauvegarde : aller-retour et refus', () => {
   const r = L.parseBackup(JSON.stringify(s)); assert.equal(r.sessions[0].entries[0].sets.length, 3); assert.deepEqual(r.swaps, s.swaps);
   for (const x of ['', '{}', 'null', '{"v":1}', JSON.stringify({ ...s, body: [{ t: 1, kg: '<img>' }] }), JSON.stringify({ ...s, swaps: { constructor: 'presse' } })]) assert.throws(() => L.parseBackup(x));
 });
+
+test('niveaux : mêmes exercices, charges et répétitions différentes', () => {
+  const mk = (level, kg) => ({ ...L.emptyState(), profile: { h: 180, level, goal: 'masse' }, body: [{ t: now, kg }] });
+  const d = mk('debutant', 70), i = mk('intermediaire', 70), e = mk('expert', 90);
+  for (const t of ['A', 'B']) assert.deepEqual(L.plan(d, t).map(x => x.ex), L.plan(e, t).map(x => x.ex));
+  assert.deepEqual([d, i, e].map(s => L.rangeOf(s, 'presse')), [{ lo: 8, hi: 12 }, { lo: 6, hi: 10 }, { lo: 5, hi: 8 }]);
+  assert.deepEqual([d, i, e].map(s => L.startOf(s, 'presse')), [40, 60, 105]);
+  assert.deepEqual(L.plan(e, 'A').map(x => x.planned), [4, 4, 4, 3, 3, 3]);
+  for (const s of [d, i, e, mk('debutant', 40)]) for (const k of Object.keys(EX)) { const r = L.recommend(s, k, now), g = L.rangeOf(s, k); assert.ok(g.lo < g.hi && r.w >= (EX[k].kind === 'temps' ? 0 : L.stepOf(s, k)), k); }
+});
+test('objectif et taille', () => {
+  const b = [{ t: now, kg: 110 }]; assert.deepEqual(L.bodyStats(b, { h: 180, goal: 'stable' }).protein, [130, 178]); assert.deepEqual(L.bodyStats(b, { h: 180, goal: 'stable' }).target, [-275, 275]);
+});
+test('profil dans la sauvegarde', () => {
+  const s = { ...L.emptyState(), profile: { h: 180, level: 'expert', goal: 'masse' } }; assert.deepEqual(L.parseBackup(JSON.stringify(s)).profile, s.profile);
+  assert.throws(() => L.parseBackup(JSON.stringify({ ...s, profile: { h: 180, level: '__proto__', goal: 'masse' } })));
+});

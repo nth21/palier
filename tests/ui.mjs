@@ -11,7 +11,8 @@ const ctx = await br.newContext({ ...devices['iPhone 13'], locale: 'fr-FR', time
 p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
 const shot = n => p.screenshot({ path: `${out}/${n}.png` }), btn = n => p.getByRole('button', { name: n, exact: true });
 const noOverflow = async n => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'débordement ' + n);
-await p.goto(url); await shot('1-accueil'); await noOverflow('accueil');
+await p.goto(url); await shot('0-installer'); await btn('Continuer dans le navigateur').click(); await btn('Créer mon programme').click(); await p.getByText('Entre une taille').waitFor();
+await p.getByLabel('Taille').fill('1,80'); await p.getByLabel('Poids (kg)').fill('70'); await shot('0-profil'); await noOverflow('profil'); await btn('Créer mon programme').click(); await shot('1-accueil'); await noOverflow('accueil');
 await btn('Commencer la séance').click(); await shot('2-serie');
 await p.getByRole('button', { name: 'Choisir 45 kg' }).click(); await btn('Plus').click(); await btn('Valider la série 1').click();
 assert.match(await p.locator('.set.done').innerText(), /45 kg × 9/); assert.ok(await p.locator('#timer').isVisible()); await shot('3-repos');
@@ -27,7 +28,8 @@ await btn('Retour à l’accueil').click(); assert.equal((await p.locator('#app 
 await btn('Commencer la séance').click(); await p.locator('.pips button').last().click(); await btn('Lancer le chrono').click(); await p.evaluate(() => { const d = Date.now; Date.now = () => d() + 28e3; }); await p.locator('.set.done').waitFor({ timeout: 5000 }); await shot('6-gainage');
 await btn('Retour à l’accueil').click(); await btn('Reprendre la séance').click(); await btn('Terminer la séance').click(); await btn('Terminer la séance').last().click(); await btn('Retour à l’accueil').click();
 // historique fourni par restauration
-const D = 864e5, now = Date.now(), S = { v: 1, sessions: [], body: [0, 1, 2, 3, 4, 5, 6].map(i => ({ t: now - (6 - i) * 5 * D, kg: 70 + i * .2 })) };
+await btn('Réglages').click(); await btn('Modifier mon profil').click(); assert.equal(await p.getByLabel('Taille').inputValue(), '180'); await p.getByText('Expert').click(); await btn('Enregistrer').click(); assert.match(await p.locator('#app').innerText(), /4 × 5 à 8/);
+const D = 864e5, now = Date.now(), S = { v: 1, profile: { h: 180, level: 'debutant', goal: 'masse' }, sessions: [], body: [0, 1, 2, 3, 4, 5, 6].map(i => ({ t: now - (6 - i) * 5 * D, kg: 70 + i * .2 })) };
 for (let i = 0; i < 14; i++) S.sessions.push({ t: now - (14 - i) * 2.3 * D, type: i % 2 ? 'B' : 'A', entries: (i % 2 ? ['goblet', 'devmachine', 'rowing'] : ['presse', 'dchalt', 'tirage']).map(ex => ({ ex, base: ex, planned: 3, sets: [12, 12, 12].map(r => ({ w: 20 + Math.floor(i / 3) * 5, r })) })) });
 await btn('Réglages').click(); await p.waitForTimeout(300); await shot('7-reglages'); await p.locator('#file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(S)) }); await btn('Remplacer mes données').click();
 await p.getByRole('button', { name: 'Progrès' }).click(); await p.waitForTimeout(3800); await shot('8-progres'); await noOverflow('progrès');

@@ -7,7 +7,7 @@ try {
   const raw = localStorage.getItem(KEY);
   if (raw) { try { st = { ...st, ...JSON.parse(raw) }; } catch { broken = raw; localStorage.setItem(KEY + '-abime', raw); } }
 } catch { /* stockage indisponible : signalé à la première sauvegarde */ }
-let tab = 'seance', inSession = false, draft = null, summary = null, picked = {}, timer = null, tick, lock, audio, installEvt;
+let form = null, skipInstall = false, tab = 'seance', inSession = false, draft = null, summary = null, picked = {}, timer = null, tick, lock, audio, installEvt;
 
 const f = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const day = (t, o = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('fr-FR', o);
@@ -15,7 +15,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const isTime = ex => EX[ex].kind === 'temps';
 const setTxt = (ex, s) => isTime(ex) ? `${s.r} s` : `${f(s.w)} kg × ${s.r}`;
 const shortSets = (ex, sets) => !isTime(ex) && sets.every(s => s.w === sets[0].w) ? `${f(sets[0].w)} kg × ${sets.map(s => s.r).join(', ')}` : sets.map(s => setTxt(ex, s)).join(', ');
-const range = ex => `${EX[ex].lo} à ${EX[ex].hi} ${isTime(ex) ? 's' : 'rép.'}`;
+const range = ex => `${L.rangeOf(st, ex).lo} à ${L.rangeOf(st, ex).hi} ${isTime(ex) ? 's' : 'rép.'}`;
 const recTxt = (ex, r) => isTime(ex) ? `${r.r} s` : `${f(r.w)} kg`;
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const I = { seance: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', programme: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', progres: 'M4 19V5M4 19h16M7 15l4-4 3 2 5-6', corps: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 12l4-4M8 7.5a6 6 0 0 1 8 0', back: 'M15 5l-7 7 7 7', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v5M12 8h.01', x: 'M6 6l12 12M18 6L6 18' };
@@ -27,16 +27,29 @@ let toastT;
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3500); }
 
 /* ---------- écrans ---------- */
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const mobile = () => /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
+const pick = (name, v, cur, t, sub = '') => `<label class="pick"><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span><b>${t}</b>${sub ? `<span class="soft small">${sub}</span>` : ''}</span></label>`;
+function profil() {
+  const p = st.profile, kg = st.body.at(-1)?.kg, v = form || { h: p?.h ?? '', kg: kg ? f(kg) : '', level: p?.level ?? 'debutant', goal: p?.goal ?? 'masse' };
+  return `<h1>${p ? 'Ton profil' : 'Bienvenue sur Palier'}</h1><p class="soft" style="margin-top:8px">${p ? 'Les prochaines charges conseillées suivront ces réglages. Ton historique est conservé.' : 'Quelques infos pour adapter tes charges et tes répétitions. Elles restent sur ton téléphone.'}</p>
+  <form data-form="profile"><div class="duo"><label>Taille (cm)<input name="h" inputmode="numeric" autocomplete="off" value="${v.h}" placeholder="175"></label><label>Poids (kg)<input name="kg" inputmode="decimal" autocomplete="off" value="${v.kg}" placeholder="70"></label></div>
+  <fieldset><legend>Ton niveau</legend>${Object.entries(L.LEVELS).map(([k, l]) => pick('level', k, v.level, l.name, l.about)).join('')}</fieldset>
+  <fieldset><legend>Ton objectif</legend>${pick('goal', 'masse', v.goal, 'Prendre de la masse')}${pick('goal', 'stable', v.goal, 'Me muscler en gardant mon poids')}</fieldset>
+  <button class="btn">${p ? 'Enregistrer' : 'Créer mon programme'}</button></form>${p ? '<button class="link" data-act="cancelProfile">Annuler</button>' : ''}`;
+}
+let editing = false;
+const welcome = () => `<h1>Installe Palier sur ton téléphone</h1><p class="soft" style="margin-top:8px">Fais-le avant de commencer, pour garder tes séances au même endroit.</p>${steps()}<button class="link" data-act="skipInstall">Continuer dans le navigateur</button>`;
+
 function home() {
   const a = st.active, type = a ? a.type : picked.type || L.nextType(st), n = L.thisWeek(st), items = a ? a.entries : L.plan(st, type);
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const due = st.sessions.length - (st.backupCount || 0) >= 6;
   return `<div class="row"><h1>${a ? `Séance ${type} en cours` : `Séance ${type}`}</h1><button class="icon" data-act="settings" aria-label="Réglages">${icon(I.gear)}</button></div>
   <div class="week" role="img" aria-label="${n} séance${n > 1 ? 's' : ''} sur 3 cette semaine">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}<span class="soft small">${n} sur 3 cette semaine</span></div>
   <button class="btn" data-act="${a ? 'resume' : 'start'}" data-v="${type}">${a ? 'Reprendre la séance' : 'Commencer la séance'}</button>
   <ul class="list" style="margin-top:20px">${items.map(e => { const r = L.recommend(st, e.ex); return `<li><button class="item" data-act="how" data-v="${e.ex}"><span><b>${EX[e.ex].name}</b><span class="soft small">${e.planned} × ${range(e.ex)}</span></span><span class="right num ${r.tag === 'plus' ? 'up' : ''}">${recTxt(e.ex, r)}</span></button></li>`; }).join('')}</ul>
   ${a ? '' : `<button class="link" data-act="other" data-v="${type === 'A' ? 'B' : 'A'}">Faire plutôt la séance ${type === 'A' ? 'B' : 'A'}</button>`}
-  ${!standalone ? `<div class="note"><p>Installe Palier avant de commencer, pour garder tes données au même endroit.</p><button class="link" data-act="install">Voir comment installer</button></div>` : ''}
+  ${!standalone() ? `<div class="note"><p>Installe Palier avant de commencer, pour garder tes données au même endroit.</p><button class="link" data-act="install">Voir comment installer</button></div>` : ''}
   ${due ? `<div class="note"><p>Pense à sauvegarder tes données.</p><button class="link" data-act="backup">Sauvegarder maintenant</button></div>` : ''}`;
 }
 
@@ -75,8 +88,8 @@ function bilan() {
 }
 
 function programme() {
-  return `<h1>Ton programme</h1><p class="soft" style="margin-top:8px">Trois séances par semaine en alternant A et B, avec un jour de repos entre chaque.${st.sessions.length < L.RAMP ? ` Encore ${L.RAMP - st.sessions.length} séance${L.RAMP - st.sessions.length > 1 ? 's' : ''} à 2 séries par exercice, puis on passe au volume complet.` : ''}</p>
-  ${['A', 'B'].map(k => `<h2>Séance ${k}</h2><ul class="list">${PROGRAM[k].map(([base, n]) => { const ex = st.swaps[base] || base; return `<li><button class="item" data-act="how" data-v="${ex}" data-base="${base}"><span><b>${EX[ex].name}</b><span class="soft small">${EX[ex].muscle}</span></span><span class="right small soft">${n} × ${range(ex)}</span></button></li>`; }).join('')}</ul>`).join('')}
+  return `<h1>Ton programme</h1><p class="soft" style="margin-top:8px">Trois séances par semaine en alternant A et B, avec un jour de repos entre chaque.${!L.levelOf(st).main && st.sessions.length < L.RAMP ? ` Encore ${L.RAMP - st.sessions.length} séance${L.RAMP - st.sessions.length > 1 ? 's' : ''} à 2 séries par exercice, puis on passe au volume complet.` : ''}</p>
+  ${['A', 'B'].map(k => `<h2>Séance ${k}</h2><ul class="list">${PROGRAM[k].map(([base, n]) => { const ex = st.swaps[base] || base; return `<li><button class="item" data-act="how" data-v="${ex}" data-base="${base}"><span><b>${EX[ex].name}</b><span class="soft small">${EX[ex].muscle}</span></span><span class="right small soft">${L.setsOf(st, ex, n)} × ${range(ex)}</span></button></li>`; }).join('')}</ul>`).join('')}
   <h2>Avant chaque séance</h2><p class="soft">Cinq minutes de vélo ou de rameur, puis une série légère de 10 répétitions avant les trois premiers exercices.</p>
   <h2>Pendant les séries</h2><p class="soft">Garde 1 ou 2 répétitions en réserve. Une douleur vive n’est pas normale : arrête l’exercice et remplace-le.</p>`;
 }
@@ -104,15 +117,16 @@ function progres() {
 }
 
 function corps() {
-  const b = L.bodyStats(st.body);
+  const b = L.bodyStats(st.body, st.profile), stable = st.profile?.goal === 'stable';
   const verdict = b && (b.rate == null ? 'Pèse-toi une ou deux fois par semaine, le matin à jeun. Après deux semaines et trois pesées, je te dirai si tu manges assez.'
+    : stable ? (b.rate < b.target[0] ? `Tu perds ${-b.rate} g par semaine. Mange un peu plus, environ 150 kcal par jour.` : b.rate > b.target[1] ? `Tu prends ${b.rate} g par semaine. Pour rester stable, enlève environ 150 kcal par jour.` : 'Ton poids est stable : c’est ce que tu vises. Ne change rien.')
     : b.rate < b.target[0] ? `Tu prends ${b.rate > 0 ? `${b.rate} g` : 'peu ou pas de poids'} par semaine : c’est lent. Ajoute environ 200 kcal par jour, par exemple un grand verre de lait et une banane.`
     : b.rate > b.target[1] ? `Tu prends ${b.rate} g par semaine : c’est un peu rapide. Enlève environ 150 kcal par jour pour limiter le gras.`
     : `Tu prends ${b.rate} g par semaine : c’est le bon rythme. Ne change rien.`);
   return `<h1>${b ? `${f(b.kg)} kg` : 'Ton poids'}</h1>
   <form class="field" data-form="body"><input name="kg" inputmode="decimal" autocomplete="off" placeholder="Poids du jour" aria-label="Poids du jour en kilos"><button class="btn">Ajouter</button></form>
   ${b ? `${chart('body', st.body.map(x => ({ t: x.t, v: x.kg })), 'kg')}<p class="note">${verdict}</p>
-  <h2>Repères pour prendre de la masse</h2><ul class="list"><li class="item"><span>Prise de poids par semaine</span><b class="num right">${b.target[0]} à ${b.target[1]} g</b></li><li class="item"><span>Protéines par jour</span><b class="num right">${b.protein[0]} à ${b.protein[1]} g</b></li></ul>
+  <h2>${stable ? 'Repères du jour' : 'Repères pour prendre de la masse'}</h2><ul class="list">${stable ? '' : `<li class="item"><span>Prise de poids par semaine</span><b class="num right">${b.target[0]} à ${b.target[1]} g</b></li>`}<li class="item"><span>Protéines par jour</span><b class="num right">${b.protein[0]} à ${b.protein[1]} g</b></li></ul>
   <p class="soft small" style="margin-top:8px">100 g de poulet cuit apportent environ 30 g de protéines, 3 œufs environ 19 g, 200 g de skyr environ 20 g.</p>
   <h2>Pesées</h2><ul class="list">${st.body.map((x, i) => `<li class="row"><span class="item">${day(x.t)}</span><span class="num">${f(x.kg)} kg</span><button class="icon soft" data-act="delBody" data-v="${i}" aria-label="Supprimer la pesée du ${day(x.t)}">${icon(I.x)}</button></li>`).reverse().slice(0, 12).join('')}</ul>` : '<p class="soft" style="margin-top:16px">Note ton poids pour obtenir ton objectif de protéines et savoir si tu prends de la masse au bon rythme.</p>'}`;
 }
@@ -120,8 +134,8 @@ function corps() {
 const VIEWS = { seance: home, programme, progres, corps };
 function render(focus) {
   const live = inSession && st.active;
-  app.innerHTML = summary ? bilan() : live ? session() : VIEWS[tab]();
-  $('#nav').hidden = !!(live || summary);
+  app.innerHTML = !st.profile && !st.sessions.length && !standalone() && mobile() && !skipInstall ? welcome() : !st.profile || editing ? profil() : summary ? bilan() : live ? session() : VIEWS[tab]();
+  $('#nav').hidden = !!(live || summary || !st.profile || editing);
   $('#nav').innerHTML = [['seance', 'Séance'], ['programme', 'Programme'], ['progres', 'Progrès'], ['corps', 'Poids']].map(([k, n]) => `<button data-act="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(I[k])}${n}</button>`).join('');
   if (focus) [...document.querySelectorAll(`[data-act="${focus.act}"]`)].find(e => e.dataset.v === focus.v || focus.act === 'ok')?.focus({ preventScroll: true });
 }
@@ -146,15 +160,16 @@ function past(i) {
   open([`<h1>Séance ${s.type}</h1><p class="soft">${day(s.t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>`, `<ul class="list">${s.entries.filter(e => e.sets.length).map(e => `<li class="item"><b>${EX[e.ex].name}</b><span class="right num">${e.sets.map(x => setTxt(e.ex, x)).join('<br>')}</span></li>`).join('')}</ul><button class="link" data-act="delSession" data-v="${i}">Supprimer cette séance</button>`]);
 }
 function settings() {
-  open(['<h1>Réglages</h1>', `<p class="soft" style="margin:12px 0">Tes données sont uniquement sur ce téléphone. Sauvegarde-les de temps en temps dans Fichiers, Drive ou par mail.</p><button class="btn quiet" data-act="backup">Sauvegarder mes données</button><button class="btn quiet" data-act="restore" style="margin-top:10px">Restaurer une sauvegarde</button><button class="btn quiet" data-act="install" style="margin-top:10px">Installer l’app</button>
+  open(['<h1>Réglages</h1>', `<button class="btn quiet" data-act="profile" style="margin-top:12px">Modifier mon profil</button><button class="btn quiet" data-act="share" style="margin-top:10px">Partager l’app avec un ami</button><p class="soft" style="margin:12px 0">Tes données sont uniquement sur ce téléphone. Sauvegarde-les de temps en temps dans Fichiers, Drive ou par mail.</p><button class="btn quiet" data-act="backup">Sauvegarder mes données</button><button class="btn quiet" data-act="restore" style="margin-top:10px">Restaurer une sauvegarde</button><button class="btn quiet" data-act="install" style="margin-top:10px">Installer l’app</button>
   <p class="soft small" style="margin-top:20px">Palier donne des repères généraux, pas un avis médical.</p><button class="link" data-act="wipe">Effacer toutes mes données</button>`]);
 }
-function install() {
+function steps() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), and = /Android/.test(navigator.userAgent);
   const A = `<h2>Sur iPhone</h2><ol class="how"><li>Ouvre cette page dans Safari.</li><li>Touche le bouton Partager (un carré avec une flèche vers le haut). S’il n’apparaît pas, touche d’abord les trois points.</li><li>Fais défiler et choisis « Sur l’écran d’accueil », puis « Ajouter ».</li></ol>`;
   const B = `<h2>Sur Android</h2>${installEvt ? '<button class="btn" data-act="doInstall">Installer Palier</button>' : '<ol class="how"><li>Ouvre cette page dans Chrome.</li><li>Touche les trois points en haut à droite.</li><li>Choisis « Ajouter à l’écran d’accueil », puis « Installer ».</li></ol>'}`;
-  open(['<h1>Installer Palier</h1>', `${ios ? A : and ? B : A + B}<p class="soft">Ouvre ensuite Palier depuis son icône : c’est là que tes données seront gardées.</p>`]);
+  return `${ios ? A : and ? B : A + B}<p class="soft">Ouvre ensuite Palier depuis son icône : c’est là que tes données seront gardées.</p>`;
 }
+const install = () => open(['<h1>Installer Palier</h1>', steps()]);
 function confirmSheet(title, text, act, label, v = '') { open([`<h1>${title}</h1>`, `<p class="soft" style="margin:12px 0 20px">${text}</p><button class="btn" data-act="${act}" data-v="${v}">${label}</button><button class="btn quiet" data-act="close" style="margin-top:10px">Annuler</button>`]); }
 
 /* ---------- minuteur ---------- */
@@ -241,11 +256,19 @@ const ACT = {
   delBody: v => { st.body.splice(+v, 1); picked = {}; save(); render(); toast('Pesée supprimée'); },
   pt: (v, d) => { picked[d.id] = +v; d.id === 'ex' ? detail(sheet.dataset.ex) : render(); },
   settings, install, backup,
-  doInstall: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; sheet.close(); },
+  skipInstall: () => { skipInstall = true; render(); scrollTo(0, 0); },
+  profile: () => { editing = true; sheet.close(); render(); scrollTo(0, 0); },
+  cancelProfile: () => { editing = false; form = null; render(); },
+  share: async () => {
+    const url = new URL('./', location.href).href;
+    if (navigator.share) { try { await navigator.share({ title: 'Palier', text: 'On s’entraîne avec la même app : ouvre le lien, installe-la et entre ton profil.', url }); } catch { /* partage annulé */ } }
+    else try { await navigator.clipboard.writeText(url); sheet.close(); toast('Lien copié'); } catch { toast(url); }
+  },
+  doInstall: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; sheet.close(); render(); },
   restore: () => $('#file').click(),
   doRestore: () => { stopTimer(); st = { ...incoming, active: null, backupCount: incoming.sessions.length }; inSession = false; draft = null; save(); sheet.close(); render(); toast('Sauvegarde restaurée'); },
   wipe: () => confirmSheet('Tout effacer ?', 'Tes séances et tes pesées seront supprimées définitivement de ce téléphone.', 'doWipe', 'Tout effacer'),
-  doWipe: () => { stopTimer(); st = L.emptyState(); inSession = false; draft = null; save(); sheet.close(); tab = 'seance'; render(); toast('Données effacées'); },
+  doWipe: () => { stopTimer(); st = L.emptyState(); inSession = false; draft = null; save(); sheet.close(); tab = 'seance'; editing = false; render(); toast('Données effacées'); },
   close: () => sheet.close(),
 };
 sheet.addEventListener('close', () => { sheet.innerHTML = ''; });
@@ -254,18 +277,30 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   wakeAudio(); ACT[b.dataset.act](b.dataset.v, b.dataset);
 });
+function addBody(kg) { const today = new Date().toDateString(); st.body = st.body.filter(b => new Date(b.t).toDateString() !== today); st.body.push({ t: Date.now(), kg }); }
 document.addEventListener('submit', e => {
   e.preventDefault();
+  if (e.target.dataset.form === 'profile') {
+    const v = form = Object.fromEntries(new FormData(e.target)), h = Math.round(parseFloat(v.h.replace(',', '.')) * (/^[12][.,]/.test(v.h) ? 100 : 1)), w = Math.round(parseFloat(v.kg.replace(',', '.')) * 100) / 100;
+    if (!(h >= 120 && h <= 230)) return toast('Entre une taille entre 120 et 230 cm.');
+    if (!(w >= 30 && w <= 300)) return toast('Entre un poids entre 30 et 300 kg.');
+    st.profile = { h, level: v.level, goal: v.goal };
+    if (st.body.at(-1)?.kg !== w) addBody(w);
+    form = null; editing = false; draft = null; save(); tab = 'seance'; render(); scrollTo(0, 0); return;
+  }
   const kg = Math.round(parseFloat(e.target.kg.value.replace(',', '.')) * 100) / 100, kind = e.target.dataset.form;
   if (kind === 'body') {
     if (!(kg >= 30 && kg <= 300)) return toast('Entre un poids entre 30 et 300 kg.');
-    const today = new Date().toDateString(); st.body = st.body.filter(b => new Date(b.t).toDateString() !== today); st.body.push({ t: Date.now(), kg }); picked = {}; if (save()) toast('Poids ajouté'); render();
+    addBody(kg); picked = {}; if (save()) toast('Poids ajouté'); render();
   } else {
     if (!(kg > 0 && kg <= 500)) return toast('Entre une charge entre 0 et 500 kg.');
     draft.w = kg; sheet.close(); render();
   }
 });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!st.profile && !form) render(); });
+if ('serviceWorker' in navigator) {
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!inSession && !summary && !editing && st.profile) location.reload(); }, { once: true });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 render();
 if (broken) toast('Données illisibles : une copie a été mise de côté. Restaure une sauvegarde depuis les réglages.');

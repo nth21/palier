@@ -4,12 +4,38 @@ export const DAY = 864e5;
 export const RAMP = 6; // séances de reprise (2 séries par exercice)
 const round = n => Math.round(n * 100) / 100;
 
-export const emptyState = () => ({ v: 1, sessions: [], body: [], swaps: {}, steps: {}, active: null, lastBackup: 0 });
+export const emptyState = () => ({ v: 1, profile: null, sessions: [], body: [], swaps: {}, steps: {}, active: null, lastBackup: 0 });
 export const stepOf = (st, ex) => st.steps[ex] || EX[ex].step;
+
+export const LEVELS = {
+  debutant: { name: 'Débutant', about: 'Moins d’un an de pratique régulière, ou tu reprends.', load: [1, 1], shift: [0, 0], main: 0, plank: 0 },
+  intermediaire: { name: 'Intermédiaire', about: 'Un à trois ans de pratique régulière.', load: [1.5, 1.3], shift: [-2, -2], main: 3, plank: 15 },
+  expert: { name: 'Expert', about: 'Plus de trois ans, technique bien maîtrisée.', load: [2, 1.6], shift: [-3, -4], main: 4, plank: 30 },
+};
+export const levelOf = st => LEVELS[st.profile?.level] || LEVELS.debutant;
+const isMain = ex => EX[ex].rest >= 120; // gros exercices, qui font travailler plusieurs muscles
+
+// Fourchette visée selon le niveau : plus lourd et moins de répétitions sur les gros exercices.
+export function rangeOf(st, ex) {
+  const d = EX[ex], L = levelOf(st);
+  if (d.kind === 'temps') return { lo: d.lo + L.plank, hi: d.hi + L.plank };
+  return isMain(ex) ? { lo: d.lo + L.shift[0], hi: d.hi + L.shift[1] } : { lo: d.lo, hi: d.hi };
+}
+export function setsOf(st, ex, sets) {
+  const L = levelOf(st);
+  if (!L.main) return st.sessions.length < RAMP ? Math.min(2, sets) : sets;
+  return isMain(ex) ? L.main : 3;
+}
+// Charge de départ volontairement prudente, selon le poids du corps et le niveau.
+export function startOf(st, ex) {
+  const d = EX[ex], step = stepOf(st, ex), kg = st.body.at(-1)?.kg ?? 70;
+  if (d.kind === 'temps') return 0;
+  return Math.max(step, round(Math.round(d.start * Math.min(1.4, Math.max(0.75, kg / 70)) * levelOf(st).load[isMain(ex) ? 0 : 1] / step) * step));
+}
 export const nextType = st => st.sessions.length && st.sessions.at(-1).type === 'A' ? 'B' : 'A';
 
 export function plan(st, type) {
-  return PROGRAM[type].map(([base, sets]) => ({ ex: st.swaps[base] || base, base, planned: st.sessions.length < RAMP ? Math.min(2, sets) : sets, sets: [] }));
+  return PROGRAM[type].map(([base, sets]) => ({ ex: st.swaps[base] || base, base, planned: setsOf(st, st.swaps[base] || base, sets), sets: [] }));
 }
 
 export function logsOf(st, ex) {
@@ -30,9 +56,9 @@ function lighter(w, step) {
 }
 
 export function recommend(st, ex, now = Date.now()) {
-  const d = EX[ex], step = stepOf(st, ex), logs = logsOf(st, ex);
+  const d = { ...EX[ex], ...rangeOf(st, ex) }, step = stepOf(st, ex), logs = logsOf(st, ex);
   if (!logs.length) {
-    return { w: d.start, r: d.lo, tag: 'debut', why: d.kind === 'temps' ? 'Première fois : arrête-toi avant que la position se dégrade.' : 'Première fois : commence léger. Ajuste pour finir avec 1 ou 2 répétitions en réserve.' };
+    return { w: startOf(st, ex), r: d.lo, tag: 'debut', why: d.kind === 'temps' ? 'Première fois : arrête-toi avant que la position se dégrade.' : 'Première fois : commence léger. Ajuste pour finir avec 1 ou 2 répétitions en réserve.' };
   }
   const last = logs.at(-1), l = top(last);
   if (d.kind === 'temps') {
@@ -79,10 +105,11 @@ export function weekStart(now = Date.now()) {
 }
 export const thisWeek = (st, now = Date.now()) => st.sessions.filter(s => s.t >= weekStart(now)).length;
 
-export function bodyStats(body) {
+export function bodyStats(body, profile) {
   if (!body.length) return null;
   const kg = body.at(-1).kg, end = body.at(-1).t, pts = body.filter(b => end - b.t <= 35 * DAY);
-  const out = { kg, protein: [Math.round(kg * 1.6), Math.round(kg * 2.2)], target: [Math.round(kg * 2.5), Math.round(kg * 5)], rate: null };
+  const ref = profile?.h ? Math.min(kg, 25 * (profile.h / 100) ** 2) : kg; // évite de surestimer les protéines
+  const out = { kg, protein: [Math.round(ref * 1.6), Math.round(ref * 2.2)], target: profile?.goal === 'stable' ? [-Math.round(kg * 2.5), Math.round(kg * 2.5)] : [Math.round(kg * 2.5), Math.round(kg * 5)], rate: null };
   if (pts.length >= 3 && end - pts[0].t >= 13 * DAY) {
     const x = pts.map(b => (b.t - end) / (7 * DAY)), y = pts.map(b => b.kg);
     const mx = x.reduce((a, b) => a + b) / x.length, my = y.reduce((a, b) => a + b) / y.length;
@@ -100,8 +127,10 @@ export function parseBackup(text) {
   if (!o || o.v !== 1) bad();
   const entries = a => arr(a).map(e => ({ ex: ex(e?.ex), base: ex(e.base), planned: num(e.planned, 20), sets: arr(e.sets).map(s => ({ w: num(s?.w), r: num(s.r) })) }));
   const sess = s => ({ t: time(s?.t), end: time(s.end ?? s.t), type: ['A', 'B'].includes(s.type) ? s.type : bad(), entries: entries(s.entries) });
+  const prof = p => p ? { h: num(p.h, 250) || bad(), level: Object.hasOwn(LEVELS, p.level) ? p.level : bad(), goal: ['masse', 'stable'].includes(p.goal) ? p.goal : bad() } : null;
   return {
     ...emptyState(),
+    profile: prof(o.profile),
     sessions: arr(o.sessions).map(sess).sort((a, b) => a.t - b.t),
     body: arr(o.body).map(b => ({ t: time(b?.t), kg: num(b.kg, 400) || bad() })).sort((a, b) => a.t - b.t),
     swaps: Object.fromEntries(Object.entries(o.swaps || {}).map(([k, v]) => [ex(k), ex(v)])),
