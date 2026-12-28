@@ -123,9 +123,9 @@ function chart(id, pts, unit) {
   const x = p => l + (W - l - r) * (t1 > t0 ? (p.t - t0) / (t1 - t0) : 1), y = v => H - b - (H - t - b) * (v - lo) / (hi - lo);
   const s = picked[id] != null && pts[picked[id]] ? picked[id] : pts.length - 1, q = pts[s], sx = Math.min(Math.max(x(q), l + 34), W - 60);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="De ${f(vs[0])} à ${f(vs.at(-1))} ${unit}">
-  ${[lo, hi].map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="#2f2c3d"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${f(Math.round(v * 10) / 10)}</text>`).join('')}
+  ${[lo, hi].map(v => `<line x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}" stroke="#34343a"/><text x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${f(Math.round(v * 10) / 10)}</text>`).join('')}
   <polyline points="${pts.map(p => `${x(p).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="url(#line)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="${x(q)}" cy="${y(q.v)}" r="6" fill="#ffb3f0" stroke="#15141c" stroke-width="2"/>
+  <circle cx="${x(q)}" cy="${y(q.v)}" r="6" fill="#ffffff" stroke="#141416" stroke-width="2"/>
   <text x="${sx}" y="12" text-anchor="middle" style="fill:#fff;font-weight:650;font-size:13px">${f(q.v)} ${unit}, ${day(q.t, { day: 'numeric', month: 'short' })}</text>
   <text x="${l}" y="${H - 4}">${day(t0, { day: 'numeric', month: 'short' })}</text><text x="${W - r}" y="${H - 4}" text-anchor="end">${day(t1, { day: 'numeric', month: 'short' })}</text>
   ${pts.map((p, i) => `<circle class="hit" cx="${x(p)}" cy="${y(p.v)}" r="16" data-act="pt" data-id="${id}" data-v="${i}"/>`).join('')}</svg>`;
