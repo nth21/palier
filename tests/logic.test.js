@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EX, PROGRAM } from '../data.js';
+import { EX, PROGRAM, MUSCLES } from '../data.js';
 import * as L from '../logic.js';
 
 const now = Date.UTC(2027, 0, 20, 12);
@@ -8,13 +8,27 @@ const st = (ex, ...runs) => ({ ...L.emptyState(), sessions: runs.map((sets, i) =
 const three = (w, ...r) => r.map(x => [w, x]);
 
 test('catalogue cohérent', () => {
-  for (const [k, e] of Object.entries(EX)) { assert.ok(e.lo < e.hi && e.how.length === 3, k); for (const a of e.alt) assert.ok(EX[a] && a !== k, `${k}→${a}`); }
-  for (const p of Object.values(PROGRAM)) for (const [k] of p) assert.ok(EX[k]);
+  for (const [k, e] of Object.entries(EX)) { assert.ok(e.lo < e.hi && e.how.length === 3 && MUSCLES[e.muscle], k); for (const a of e.alt) assert.ok(EX[a] && a !== k, `${k}→${a}`); }
+  for (const p of Object.values(PROGRAM)) for (const [k] of p.list) assert.ok(EX[k]);
 });
-test('alternance A/B', () => { const s = L.emptyState(); assert.equal(L.nextType(s), 'A'); s.sessions.push({ type: 'A' }); assert.equal(L.nextType(s), 'B'); s.sessions.push({ type: 'B' }); assert.equal(L.nextType(s), 'A'); });
+test('ordre Push, Pull, Leg, y compris après d’anciennes séances A/B', () => {
+  const after = x => L.nextType({ sessions: x ? [{ type: x }] : [] });
+  assert.deepEqual([after(), after('B'), after('push'), after('pull'), after('leg')], ['push', 'push', 'pull', 'leg', 'push']); assert.equal(L.nameOf('A'), 'Séance A');
+});
 test('reprise à 2 séries puis volume complet', () => {
-  const s = L.emptyState(); assert.ok(L.plan(s, 'A').every(e => e.planned === 2));
-  s.sessions = Array(6).fill({ type: 'A', entries: [] }); assert.deepEqual(L.plan(s, 'A').map(e => e.planned), [3, 3, 3, 3, 2, 2]);
+  const s = L.emptyState(); assert.ok(L.plan(s, 'push').every(e => e.planned === 2));
+  s.sessions = Array(6).fill({ type: 'A', entries: [] }); assert.deepEqual(L.plan(s, 'pull').map(e => e.planned), [3, 3, 3, 3, 3, 2]);
+});
+test('jamais deux fois le même exercice dans une séance', () => {
+  const s = { ...L.emptyState(), swaps: { dchalt: 'incline', ecarte: 'devmachine', triceps: 'devmachine' } }, ex = L.plan(s, 'push').map(e => e.ex);
+  assert.equal(new Set(ex).size, ex.length); assert.ok(ex.includes('dchalt') && ex.includes('devmachine'));
+  for (const t of Object.keys(PROGRAM)) { const l = L.plan(L.emptyState(), t).map(e => e.ex); for (const e of l) { const o = L.options(e, l); assert.ok(o.near.length, e); assert.ok(![...o.near, ...o.others].some(x => l.includes(x))); } }
+});
+test('changer d’exercice en cours de séance', () => {
+  const a = { i: 0, entries: L.plan({ ...L.emptyState(), sessions: Array(6).fill({ type: 'leg', entries: [] }) }, 'push') };
+  L.change(a, 'dcbarre'); assert.equal(a.entries[0].ex, 'dcbarre'); assert.equal(a.entries.length, 6);
+  a.entries[0].sets.push({ w: 20, r: 12 }); L.change(a, 'devmachine');
+  assert.deepEqual(a.entries.slice(0, 2).map(e => [e.ex, e.planned, e.sets.length]), [['dcbarre', 1, 1], ['devmachine', 2, 0]]); assert.equal(a.i, 1);
 });
 test('monte quand tout est au maximum', () => assert.deepEqual([L.recommend(st('presse', three(40, 12, 12, 12)), 'presse', now)].map(r => [r.w, r.r, r.tag]), [[45, 8, 'plus']]));
 test('ne monte pas si une série manque ou est plus courte', () => {
@@ -53,10 +67,10 @@ test('sauvegarde : aller-retour et refus', () => {
 test('niveaux : mêmes exercices, charges et répétitions différentes', () => {
   const mk = (level, kg) => ({ ...L.emptyState(), profile: { h: 180, level, goal: 'masse' }, body: [{ t: now, kg }] });
   const d = mk('debutant', 70), i = mk('intermediaire', 70), e = mk('expert', 90);
-  for (const t of ['A', 'B']) assert.deepEqual(L.plan(d, t).map(x => x.ex), L.plan(e, t).map(x => x.ex));
+  for (const t of Object.keys(PROGRAM)) assert.deepEqual(L.plan(d, t).map(x => x.ex), L.plan(e, t).map(x => x.ex));
   assert.deepEqual([d, i, e].map(s => L.rangeOf(s, 'presse')), [{ lo: 8, hi: 12 }, { lo: 6, hi: 10 }, { lo: 5, hi: 8 }]);
   assert.deepEqual([d, i, e].map(s => L.startOf(s, 'presse')), [40, 60, 105]);
-  assert.deepEqual(L.plan(e, 'A').map(x => x.planned), [4, 4, 4, 3, 3, 3]);
+  assert.deepEqual(L.plan(e, 'push').map(x => x.planned), [4, 4, 3, 3, 3, 3]);
   for (const s of [d, i, e, mk('debutant', 40)]) for (const k of Object.keys(EX)) { const r = L.recommend(s, k, now), g = L.rangeOf(s, k); assert.ok(g.lo < g.hi && r.w >= (EX[k].kind === 'temps' ? 0 : L.stepOf(s, k)), k); }
 });
 test('objectif et taille', () => {
@@ -65,4 +79,10 @@ test('objectif et taille', () => {
 test('profil dans la sauvegarde', () => {
   const s = { ...L.emptyState(), profile: { h: 180, level: 'expert', goal: 'masse' } }; assert.deepEqual(L.parseBackup(JSON.stringify(s)).profile, s.profile);
   assert.throws(() => L.parseBackup(JSON.stringify({ ...s, profile: { h: 180, level: '__proto__', goal: 'masse' } })));
+});
+
+test('charge fixée à la main', () => {
+  const s = st('presse', three(40, 12, 12, 12)); s.loads = { presse: 80 }; assert.equal(L.recommend(s, 'presse', now).w, 80);
+  assert.deepEqual(L.parseBackup(JSON.stringify(s)).loads, { presse: 80 }); assert.throws(() => L.parseBackup(JSON.stringify({ ...s, loads: { presse: 'x' } })));
+  s.loads = {}; s.sessions.push({ t: now, type: 'leg', entries: [{ ex: 'presse', base: 'presse', planned: 3, sets: three(80, 12, 12, 12).map(([w, r]) => ({ w, r })) }] }); assert.equal(L.recommend(s, 'presse', now).w, 85);
 });

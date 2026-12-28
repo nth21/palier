@@ -25,7 +25,7 @@ b{font-weight:600}
 .link{min-height:44px;color:var(--soft);text-decoration:underline;text-underline-offset:5px;text-decoration-color:#4b475c}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:10px;flex:none}
 svg:not(.fig):not(.chart){width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
-.list{list-style:none}
+.list{list-style:none;padding-left:0}.panel.list{padding-left:18px}
 .list>li{border-bottom:1px solid var(--line)}.list>li:last-child{border:0}
 .item{display:flex;width:100%;min-height:62px;padding:11px 0;align-items:center;justify-content:space-between;gap:14px}
 .item b{display:block;font-size:17px}.item .soft.small{display:block}.item>.num{font-size:23px;white-space:nowrap}.item b.num{font-size:17px;white-space:nowrap}
@@ -40,7 +40,8 @@ svg:not(.fig):not(.chart){width:24px;height:24px;fill:none;stroke:currentColor;s
 /* séance */
 .session{display:flex;flex-direction:column;min-height:calc(100dvh - var(--top) - var(--bot) - 20px);margin-bottom:-116px}
 #app:has(.session){padding-top:calc(var(--top) + 8px)}
-.session h1,.why{margin:0 8px}.why{margin-top:6px;font-size:15px}
+.title{margin:0 8px;align-items:center}.why{margin:0 8px}.chip{flex:none;min-height:44px;padding:0 16px;border-radius:8px;background:var(--raise);font-weight:550}
+.seg{display:flex;gap:4px;margin:16px 0 0;padding:4px;border-radius:10px;background:var(--panel)}.seg button{flex:1;min-height:44px;border-radius:7px;text-align:center;color:var(--soft);font-weight:550}.seg [aria-pressed=true]{background:var(--white);color:var(--ink);font-weight:650}.why{margin-top:6px;font-size:15px}
 .pips{display:flex;gap:5px;flex:1}
 .pips button{flex:1;height:44px;display:flex;align-items:center}
 .pips i{flex:1;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--violet) calc(var(--p)*100%),#322f41 0)}.pips .now i{height:11px;border-radius:3px;box-shadow:0 0 0 2px var(--black),0 0 0 3.5px #fff}
@@ -79,6 +80,7 @@ dialog::backdrop{background:rgb(0 0 0/.72)}
 dialog[open]{animation:up .24s cubic-bezier(.2,.8,.3,1)}@keyframes up{from{transform:translateY(60px);opacity:0}}
 .sheet{padding:24px 22px calc(var(--bot) + 24px)}.sheet h1{font-size:28px}.sheet .panel{padding:0}.sheet .item>.num{font-size:17px}
 .how{padding-left:22px;margin:16px 0}.how li{margin:9px 0;padding-left:4px}.how li::marker{color:var(--violet);font-weight:600}
+.load{display:grid;grid-template-columns:64px 1fr 64px;gap:8px}.load button{height:64px;border-radius:8px;background:var(--raise);font-size:28px;text-align:center}.load label{position:relative;display:block}.load input:not([type=radio]){height:64px;text-align:center;font-size:30px;font-weight:600;padding:0 8px 18px}.load label span{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:13px;pointer-events:none}
 .choices{display:flex;flex-wrap:wrap;gap:8px}
 .choices button{min-height:46px;padding:0 16px;border-radius:8px;background:var(--raise)}.choices [aria-pressed=true]{background:var(--white);color:var(--ink);font-weight:600}
 input:not([type=radio]){height:62px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 18px;font-size:22px;min-width:0;width:100%}

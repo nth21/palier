@@ -4,7 +4,7 @@ export const DAY = 864e5;
 export const RAMP = 6; // séances de reprise (2 séries par exercice)
 const round = n => Math.round(n * 100) / 100;
 
-export const emptyState = () => ({ v: 1, profile: null, sessions: [], body: [], swaps: {}, steps: {}, active: null, lastBackup: 0 });
+export const emptyState = () => ({ v: 1, profile: null, sessions: [], body: [], swaps: {}, steps: {}, loads: {}, active: null, lastBackup: 0 });
 export const stepOf = (st, ex) => st.steps[ex] || EX[ex].step;
 
 export const LEVELS = {
@@ -32,10 +32,32 @@ export function startOf(st, ex) {
   if (d.kind === 'temps') return 0;
   return Math.max(step, round(Math.round(d.start * Math.min(1.4, Math.max(0.75, kg / 70)) * levelOf(st).load[isMain(ex) ? 0 : 1] / step) * step));
 }
-export const nextType = st => st.sessions.length && st.sessions.at(-1).type === 'A' ? 'B' : 'A';
+const ORDER = Object.keys(PROGRAM);
+export const nextType = st => ORDER[(ORDER.indexOf(st.sessions.at(-1)?.type) + 1) % ORDER.length];
+export const nameOf = type => PROGRAM[type]?.name || `Séance ${type}`; // A et B : anciennes séances
 
-export function plan(st, type) {
-  return PROGRAM[type].map(([base, sets]) => ({ ex: st.swaps[base] || base, base, planned: setsOf(st, st.swaps[base] || base, sets), sets: [] }));
+// Exercices d'une séance avec les remplacements choisis, sans doublon.
+export function lineup(st, type) {
+  const bases = PROGRAM[type].list.map(([b]) => b), used = new Set();
+  return PROGRAM[type].list.map(([base, sets]) => {
+    const s = st.swaps[base], ex = s && !bases.includes(s) && !used.has(s) ? s : base;
+    used.add(ex);
+    return { ex, base, planned: setsOf(st, ex, sets) };
+  });
+}
+export const plan = (st, type) => lineup(st, type).map(e => ({ ...e, sets: [] }));
+
+// Autres exercices possibles : d'abord les plus proches, hors de ceux déjà dans la séance.
+export function options(ex, taken) {
+  const free = k => k !== ex && !taken.includes(k), near = [...new Set([...EX[ex].alt, ...Object.keys(EX).filter(k => EX[k].muscle === EX[ex].muscle)])].filter(free);
+  return { near, others: Object.keys(EX).filter(k => free(k) && !near.includes(k)) };
+}
+// Change l'exercice en cours. Les séries déjà faites sont gardées ; le nouveau prend celles qui restent.
+export function change(active, ex) {
+  const e = active.entries[active.i];
+  if (!e.sets.length) { e.ex = ex; return; }
+  active.entries.splice(active.i + 1, 0, { ex, base: e.base, planned: Math.max(1, e.planned - e.sets.length), sets: [] });
+  e.planned = e.sets.length; active.i++;
 }
 
 export function logsOf(st, ex) {
@@ -57,6 +79,9 @@ function lighter(w, step) {
 
 export function recommend(st, ex, now = Date.now()) {
   const d = { ...EX[ex], ...rangeOf(st, ex) }, step = stepOf(st, ex), logs = logsOf(st, ex);
+  // Charge fixée à la main : elle passe avant le conseil, jusqu'à la prochaine séance faite avec.
+  const own = st.loads?.[ex];
+  if (own && d.kind !== 'temps') return { w: own, r: d.lo, tag: 'choisi', why: 'Charge que tu as choisie. La suite partira de là.' };
   if (!logs.length) {
     return { w: startOf(st, ex), r: d.lo, tag: 'debut', why: d.kind === 'temps' ? 'Première fois : arrête-toi avant que la position se dégrade.' : 'Première fois : commence léger. Ajuste pour finir avec 1 ou 2 répétitions en réserve.' };
   }
@@ -71,7 +96,7 @@ export function recommend(st, ex, now = Date.now()) {
     const w = lighter(l.w, step);
     if (w < l.w) return { w, r: d.lo, tag: 'moins', why: 'Plus de trois semaines sans cet exercice : on reprend un peu plus léger.' };
   }
-  if (l.reps.length >= last.planned && l.reps.every(r => r >= d.hi)) {
+  if (l.reps.length >= Math.max(2, last.planned) && l.reps.every(r => r >= d.hi)) {
     return { w: round(l.w + step), r: d.lo, tag: 'plus', why: `Objectif atteint : tu peux monter.` };
   }
   if (l.reps.every(r => r < d.lo)) {
@@ -126,7 +151,7 @@ export function parseBackup(text) {
   const time = n => num(n, 8e15), arr = a => Array.isArray(a) ? a : bad(), ex = k => Object.hasOwn(EX, k) ? k : bad();
   if (!o || o.v !== 1) bad();
   const entries = a => arr(a).map(e => ({ ex: ex(e?.ex), base: ex(e.base), planned: num(e.planned, 20), sets: arr(e.sets).map(s => ({ w: num(s?.w), r: num(s.r) })) }));
-  const sess = s => ({ t: time(s?.t), end: time(s.end ?? s.t), type: ['A', 'B'].includes(s.type) ? s.type : bad(), entries: entries(s.entries) });
+  const sess = s => ({ t: time(s?.t), end: time(s.end ?? s.t), type: (['A', 'B'].includes(s.type) || Object.hasOwn(PROGRAM, s.type)) ? s.type : bad(), entries: entries(s.entries) });
   const prof = p => p ? { h: num(p.h, 250) || bad(), level: Object.hasOwn(LEVELS, p.level) ? p.level : bad(), goal: ['masse', 'stable'].includes(p.goal) ? p.goal : bad() } : null;
   return {
     ...emptyState(),
@@ -134,6 +159,7 @@ export function parseBackup(text) {
     sessions: arr(o.sessions).map(sess).sort((a, b) => a.t - b.t),
     body: arr(o.body).map(b => ({ t: time(b?.t), kg: num(b.kg, 400) || bad() })).sort((a, b) => a.t - b.t),
     swaps: Object.fromEntries(Object.entries(o.swaps || {}).map(([k, v]) => [ex(k), ex(v)])),
+    loads: Object.fromEntries(Object.entries(o.loads || {}).map(([k, v]) => [ex(k), num(v, 500) || bad()])),
     steps: Object.fromEntries(Object.entries(o.steps || {}).map(([k, v]) => [ex(k), num(v, 50) || bad()])),
   };
 }

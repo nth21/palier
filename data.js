@@ -33,14 +33,23 @@ export const EX = {
   triceps: p('Extensions triceps poulie', 'Triceps', 10, 15, 60, 2.5, 10, ['Coudes collés au corps, buste légèrement penché.', 'Tends les bras vers le bas.', 'Remonte jusqu’à avoir les avant-bras à l’horizontale.'], ['tricepscorde', 'barrefront']),
   tricepscorde: p('Extensions triceps corde', 'Triceps', 10, 15, 60, 2.5, 7.5, ['Même mouvement avec la corde.', 'Écarte légèrement les mains en bas.', 'Garde les coudes immobiles.'], ['triceps', 'barrefront']),
   barrefront: p('Extensions triceps au-dessus de la tête', 'Triceps', 10, 15, 60, 2, 6, ['Assis, un seul haltère tenu à deux mains.', 'Descends-le derrière la tête, coudes vers l’avant.', 'Tends les bras sans cambrer.'], ['triceps', 'tricepscorde']),
+  ecarte: p('Écarté à la machine', 'Pectoraux', 10, 15, 90, 5, 15, ['Dos contre le dossier, poignées à hauteur de poitrine.', 'Rapproche les bras devant toi, coudes légèrement fléchis.', 'Reviens lentement, sans laisser partir les épaules en arrière.'], ['ecartepoulie', 'devmachine']),
+  ecartepoulie: p('Écarté à la poulie', 'Pectoraux', 10, 15, 90, 2.5, 5, ['Poulies à hauteur d’épaules, un pas en avant.', 'Ramène les mains devant la poitrine, coudes légèrement fléchis.', 'Reviens en contrôlant. Note la charge d’un seul côté.'], ['ecarte', 'devmachine']),
+  facepull: p('Face pull à la poulie', 'Arrière des épaules', 12, 15, 60, 2.5, 7.5, ['Corde à hauteur du visage, bras tendus.', 'Tire vers le front en écartant les mains et les coudes.', 'Serre les omoplates, puis reviens lentement.'], ['oiseau', 'oiseaumachine']),
+  oiseau: p('Oiseau avec haltères', 'Arrière des épaules', 12, 15, 60, 1, 3, ['Buste penché, dos plat.', 'Écarte les bras sur les côtés, coudes légèrement fléchis.', 'Redescends lentement, sans élan.'], ['facepull', 'oiseaumachine'], each),
+  oiseaumachine: p('Oiseau à la machine', 'Arrière des épaules', 12, 15, 60, 5, 10, ['Poitrine contre le dossier, poignées à hauteur d’épaules.', 'Écarte les bras vers l’arrière.', 'Reviens en deux à trois secondes.'], ['facepull', 'oiseau']),
+  mollets: p('Mollets debout à la machine', 'Mollets', 10, 15, 60, 5, 30, ['Avant du pied sur la marche, talons dans le vide.', 'Monte le plus haut possible et marque une seconde.', 'Descends lentement jusqu’à sentir l’étirement.'], ['molletspresse', 'molletsassis']),
+  molletspresse: p('Mollets à la presse', 'Mollets', 10, 15, 60, 5, 40, ['Avant du pied en bas du plateau, jambes presque tendues.', 'Pousse avec la pointe des pieds.', 'Reviens lentement et garde les sécurités en place.'], ['mollets', 'molletsassis']),
+  molletsassis: p('Mollets assis', 'Mollets', 10, 15, 60, 5, 15, ['Appui sur les cuisses, avant du pied sur la marche.', 'Monte les talons le plus haut possible.', 'Descends lentement.'], ['mollets', 'molletspresse']),
   planche: t('Gainage planche', 'Abdominaux', 30, 60, 60, ['Appui sur les avant-bras, coudes sous les épaules.', 'Serre les abdos et les fesses, corps aligné.', 'Arrête dès que le bas du dos se creuse.'], ['planchegenoux', 'planchecote']),
   planchegenoux: t('Planche sur les genoux', 'Abdominaux', 30, 60, 60, ['Comme la planche, avec les genoux au sol.', 'Garde une ligne droite des genoux aux épaules.', 'Respire normalement.'], ['planche', 'planchecote']),
   planchecote: t('Planche latérale', 'Abdominaux', 20, 45, 60, ['Appui sur un avant-bras, coude sous l’épaule.', 'Monte les hanches et garde le corps aligné.', 'Fais les deux côtés, note le temps d’un seul.'], ['planche', 'planchegenoux']),
 };
 
 export const PROGRAM = {
-  A: [['presse', 3], ['dchalt', 3], ['tirage', 3], ['legcurl', 3], ['elevlat', 2], ['curl', 2]],
-  B: [['goblet', 3], ['devmachine', 3], ['rowing', 3], ['sdtr', 3], ['triceps', 2], ['planche', 3]],
+  push: { name: 'Push', about: 'Pectoraux, épaules, triceps', list: [['dchalt', 3], ['incline', 3], ['ecarte', 3], ['devepaules', 3], ['elevlat', 3], ['triceps', 3]] },
+  pull: { name: 'Pull', about: 'Dos, arrière des épaules, biceps', list: [['tirage', 3], ['rowing', 3], ['pullassist', 3], ['facepull', 3], ['curl', 3], ['marteau', 2]] },
+  leg: { name: 'Leg', about: 'Jambes, mollets, abdos', list: [['presse', 3], ['sdtr', 3], ['legext', 3], ['legcurl', 3], ['mollets', 3], ['planche', 3]] },
 };
 
 // Zones allumées sur la silhouette, et cadrage du gros plan pendant la séance.
@@ -52,6 +61,8 @@ export const MUSCLES = {
   'Arrière des cuisses': { back: ['hamstring', 'gluteal'], view: 'back', box: BAS_DOS },
   'Fessiers': { back: ['gluteal'], view: 'back', box: BAS_DOS },
   'Épaules': { front: ['deltoids'], back: ['deltoids'], view: 'front', box: HAUT },
+  'Arrière des épaules': { back: ['deltoids'], view: 'back', box: HAUT_DOS },
+  'Mollets': { back: ['calves'], view: 'back', box: '834 880 504 480' },
   'Biceps': { front: ['biceps'], view: 'front', box: '60 200 604 586' },
   'Triceps': { back: ['triceps'], view: 'back', box: '784 200 604 586' },
   'Abdominaux': { front: ['abs', 'obliques'], view: 'front', box: '110 300 504 490' },
