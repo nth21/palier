@@ -1,6 +1,6 @@
 // Changer VERSION à chaque publication pour que les téléphones reçoivent la mise à jour.
-const VERSION = 'palier-6';
-const FILES = ['./', 'style.css', 'app.js', 'logic.js', 'data.js', 'body.js', 'instrument.woff2', 'manifest.webmanifest', 'icons/icon.svg', 'icons/192.png', 'icons/512.png', 'icons/apple.png'];
+const VERSION = 'palier-7';
+const FILES = ['./', 'style.css', 'app.js', 'logic.js', 'data.js', 'body.js', 'instrument.woff2', 'manifest.webmanifest', 'icons/icon.svg', 'icons/cran-192.png', 'icons/cran-512.png', 'icons/cran-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('palier-') && x !== VERSION).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

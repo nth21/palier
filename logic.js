@@ -145,7 +145,7 @@ export function bodyStats(body, profile) {
 
 // Contrôle strict d'une sauvegarde : tout ce qui n'est pas attendu est refusé.
 export function parseBackup(text) {
-  const bad = () => { throw new Error('Ce fichier n’est pas une sauvegarde Palier.'); };
+  const bad = () => { throw new Error('Ce fichier n’est pas une sauvegarde Cran.'); };
   let o; try { o = JSON.parse(text); } catch { bad(); }
   const num = (n, max = 1e4) => typeof n === 'number' && n >= 0 && n <= max ? n : bad();
   const time = n => num(n, 8e15), arr = a => Array.isArray(a) ? a : bad(), ex = k => Object.hasOwn(EX, k) ? k : bad();

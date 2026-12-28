@@ -9,4 +9,8 @@ await p.goto(`http://localhost:${srv.address().port}/`);
 assert.equal(await p.getByLabel('Poids (kg)').inputValue(), '70'); await p.getByLabel('Taille').fill('180'); await p.getByRole('button', { name: 'Enregistrer' }).or(p.getByRole('button', { name: 'Créer mon programme' })).click();
 await p.getByRole('button', { name: 'Reprendre' }).click(); assert.match(await p.locator('.set.done').innerText(), /8 kg × 9/);
 const s = await p.evaluate(() => JSON.parse(localStorage.palier)); assert.equal(s.sessions[0].entries[0].sets[0].w, 50); assert.deepEqual(errs, []);
-console.log('Migration OK'); await b.close(); srv.close(); srv.closeAllConnections();
+// nouvelle installation : restaurer dès le premier écran
+const c2 = await b.newContext(), q = await c2.newPage(); await q.goto(`http://localhost:${srv.address().port}/`); assert.match(await q.locator('#app h1').innerText(), /Cran/);
+await q.locator('#file').setInputFiles({ name: 'cran.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(s)) }); await q.getByRole('button', { name: 'Remplacer mes données' }).click();
+assert.match(await q.locator('#app h1').innerText(), /Push/); assert.equal(await q.evaluate(() => JSON.parse(localStorage.palier).sessions.length), 1);
+console.log('Migration et restauration OK'); await b.close(); srv.close(); srv.closeAllConnections();

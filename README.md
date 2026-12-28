@@ -1,4 +1,6 @@
-# Palier
+# Cran
+(Anciennement Palier. Le dépôt, l’adresse et la clé de stockage gardent le nom `palier` pour ne pas perdre les données déjà enregistrées.)
+
 App web de suivi de musculation, installable sur téléphone et utilisable hors connexion. Aucune donnée personnelle dans ce dépôt : tout reste dans le navigateur du téléphone.
 
 - `data.js` : exercices et programme ; `logic.js` : progression ; `app.js` : écrans ; `sw.js` : hors connexion.

@@ -1,4 +1,4 @@
-# Palier — conception (validée le 2026-12-28)
+# Cran (anciennement Palier) — conception (validée le 2026-12-28)
 But : app perso de musculation, débutant, prise de masse, 3 séances full body par semaine.
 - Depuis le 2026-12-28 : séances Push, Pull, Leg (à la demande de l'utilisateur), une fois chacune par semaine ; exercice modifiable en cours de séance.
 - À l'origine : séances A/B alternées, 2 séries par exercice pendant les 6 premières séances.
