@@ -77,6 +77,14 @@ function lighter(w, step) {
   return x >= step ? x : w;
 }
 
+// Répétitions à atteindre avant d'ajouter n crans, pour en refaire environ lo - 1 à la nouvelle charge (formule d'Epley).
+const repsFor = (w, step, lo, n = 1) => Math.ceil(round(30 * ((w + n * step) / w * (1 + (lo - 1) / 30) - 1)));
+// Haut de la fourchette, repoussé de 4 répétitions au plus quand le cran suivant est gros (petits haltères surtout).
+export function ceiling(st, ex, w) {
+  const { lo, hi } = rangeOf(st, ex);
+  return EX[ex].kind === 'temps' || !w ? hi : Math.min(hi + 4, Math.max(hi, repsFor(w, stepOf(st, ex), lo)));
+}
+
 export function recommend(st, ex, now = Date.now()) {
   const d = { ...EX[ex], ...rangeOf(st, ex) }, step = stepOf(st, ex), logs = logsOf(st, ex);
   // Charge fixée à la main : elle passe avant le conseil, jusqu'à la prochaine séance faite avec.
@@ -96,10 +104,12 @@ export function recommend(st, ex, now = Date.now()) {
     const w = lighter(l.w, step);
     if (w < l.w) return { w, r: d.lo, tag: 'moins', why: 'Plus de trois semaines sans cet exercice : on reprend un peu plus léger.' };
   }
-  if (l.reps.length >= Math.max(2, last.planned) && l.reps.every(r => r >= d.hi)) {
-    return { w: round(l.w + step), r: d.lo, tag: 'plus', why: `Objectif atteint : tu peux monter.` };
-  }
-  if (l.reps.every(r => r < d.lo)) {
+  const goal = ceiling(st, ex, l.w), low = Math.min(...l.reps), full = l.reps.length >= Math.max(2, last.planned);
+  if (full && low >= Math.max(d.hi + 3, repsFor(l.w, step, d.lo, 2))) return { w: round(l.w + 2 * step), r: d.lo, tag: 'plus', why: 'Objectif largement dépassé : tu montes de deux crans.' };
+  if (full && low >= goal) return { w: round(l.w + step), r: d.lo, tag: 'plus', why: `Objectif atteint : tu peux monter.` };
+  // Juste après un gros cran, quelques répétitions de moins sont normales : on garde la charge.
+  const slack = step > 0.15 * (l.w - step) ? 3 : 0;
+  if (l.reps.every(r => r < d.lo - slack)) {
     const w = lighter(l.w, step);
     if (w < l.w) return { w, r: d.lo, tag: 'moins', why: `Moins de ${d.lo} répétitions : allège un peu.` };
   }
@@ -107,11 +117,12 @@ export function recommend(st, ex, now = Date.now()) {
   if (three.length === 3 && three.every(x => x.w === l.w)) {
     const [a, b, c] = three, better = x => x.total > a.total || x.mean > a.mean;
     const w = lighter(l.w, step);
+    if (full && !better(b) && !better(c) && low >= d.hi) return { w: round(l.w + step), r: d.lo, tag: 'plus', why: 'Tu es en haut de la fourchette depuis trois séances : on tente la charge suivante.' };
     if (!better(b) && !better(c) && w < l.w) return { w, r: d.hi, tag: 'moins', why: 'Trois séances sans progrès : baisse de 10 % pour mieux repartir.' };
   }
   // Objectif de chaque série : une répétition de plus que la dernière fois, sans dépasser le haut de la fourchette.
-  const goals = l.reps.map(r => Math.min(d.hi, Math.max(d.lo, r + 1))), same = goals.every(g => g === goals[0]);
-  return { w: l.w, r: goals[0], goals, tag: 'pareil', why: `Même charge, objectif ${same ? `${goals[0]} à chaque série` : goals.join(', ')}.` };
+  const goals = l.reps.map(r => Math.min(goal, r + 1)), same = goals.every(g => g === goals[0]);
+  return { w: l.w, r: goals[0], goals, tag: 'pareil', why: `Même charge, objectif ${same ? `${goals[0]} à chaque série` : goals.join(', ')}.${low >= d.hi && goal > d.hi ? ' Le cran suivant est gros, on le prépare.' : ''}` };
 }
 
 // Record : charge plus lourde, ou plus de répétitions à la charge record.

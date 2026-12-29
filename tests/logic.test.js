@@ -48,7 +48,7 @@ test('allège si trop lourd, jamais sous un palier', () => {
 test('reprend plus léger après une longue pause', () => assert.equal(L.recommend(st('presse', three(50, 12, 12, 12)), 'presse', now + 30 * L.DAY).w, 45));
 test('gainage en secondes', () => { assert.equal(L.recommend(st('planche', three(0, 40, 35, 35)), 'planche', now).r, 40); assert.equal(L.recommend(st('planche', three(0, 60, 60, 60)), 'planche', now).r, 60); });
 test('décimales propres et palier personnalisé', () => {
-  const s = st('elevpoulie', three(3.75, 15, 15, 15)); assert.equal(L.recommend(s, 'elevpoulie', now).w, 5);
+  const s = st('elevpoulie', three(3.75, 19, 19, 19)); assert.equal(L.recommend(s, 'elevpoulie', now).w, 5);
   s.steps.elevpoulie = 2.5; assert.equal(L.recommend(s, 'elevpoulie', now).w, 6.25);
 });
 test('records', () => {
@@ -96,4 +96,16 @@ test('objectifs automatiques : une répétition de plus, puis la charge monte', 
     s.sessions = [...s.sessions, { t, type: 'leg', entries: [{ ex: 'presse', base: 'presse', planned: 3, sets: reps.map(x => ({ w: g.w, r: x })) }] }];
   }
   assert.deepEqual(seen, [40, 45, 50].flatMap(w => [8, 9, 10, 11, 12].map(x => [w, x])).slice(0, 12));
+});
+
+test('deux crans si c’est largement dépassé', () => {
+  const w = (...r) => L.recommend(st('presse', three(40, ...r)), 'presse', now).w;
+  assert.deepEqual([w(12, 12, 12), w(16, 16, 16), w(17, 17, 17), w(20, 20, 12), w(20, 20)], [45, 45, 50, 45, 40]);
+});
+test('gros cran d’haltères : plus de répétitions avant de monter, et pas de retour en arrière aussitôt', () => {
+  const go = (w, ...r) => L.recommend(st('incline', three(w, ...r)), 'incline', now);
+  assert.deepEqual([L.ceiling(L.emptyState(), 'incline', 8), L.ceiling(L.emptyState(), 'incline', 30)], [16, 12]);
+  assert.deepEqual([go(8, 12, 12, 12).w, go(8, 12, 12, 12).goals, go(8, 16, 16, 16).w], [8, [13, 13, 13], 10]);
+  assert.deepEqual([go(10, 6, 6, 5).w, go(10, 6, 6, 5).goals, go(10, 4, 4, 4).w], [10, [7, 7, 6], 8]);
+  const s = three(8, 13, 13, 13); assert.equal(L.recommend(st('incline', s, s, s), 'incline', now).w, 10);
 });
