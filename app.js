@@ -71,9 +71,8 @@ const big = (ex, r) => isTime(ex) ? `${r.r}<small> s</small>` : `${f(r.w)}<small
 function ensureDraft() {
   const e = st.active.entries[st.active.i];
   if (draft && draft.key === e.ex + st.active.i) return draft;
-  const r = L.recommend(st, e.ex), last = e.sets.at(-1), prev = L.logsOf(st, e.ex).at(-1);
-  const same = prev && L.top(prev).w === r.w && prev.sets[e.sets.length];
-  return draft = { key: e.ex + st.active.i, w: last && !st.loads[e.ex] ? last.w : r.w, r: isTime(e.ex) ? r.r : same ? same.r : r.r, edit: -1 };
+  const r = L.recommend(st, e.ex), last = e.sets.at(-1), goal = last && last.w !== r.w ? last.r : r.goals?.[e.sets.length] ?? r.goals?.at(-1) ?? r.r;
+  return draft = { key: e.ex + st.active.i, w: last && !st.loads[e.ex] ? last.w : r.w, r: isTime(e.ex) ? r.r : goal, edit: -1 };
 }
 
 function dial(o) {
@@ -105,7 +104,7 @@ function bilan() {
   return `<h1>${L.nameOf(s.type)} : séance terminée</h1>${duo(done.map(e => [e.ex, 1]), 'ignite')}
   <div class="stats"><div><b class="num">${min}</b><span class="soft">min</span></div><div><b class="num">${sets}</b><span class="soft">série${sets > 1 ? 's' : ''}</span></div><div><b class="num">${recs.length}</b><span class="soft">record${recs.length > 1 ? 's' : ''}</span></div></div>
   ${recs.length ? `<h2>Nouveaux records</h2><ul class="panel list">${recs.map(x => { const r = L.record(L.logsOf(st, x)); return `<li class="item"><b>${EX[x].name}</b><span class="num up right">${setTxt(x, r)}</span></li>`; }).join('')}</ul>` : ''}
-  <h2>La prochaine fois</h2><ul class="panel list">${done.map(e => { const r = L.recommend(st, e.ex); return `<li class="item"><span><b>${EX[e.ex].name}</b><span class="soft small">${r.why}</span></span><span class="num right ${r.tag === 'plus' ? 'up' : ''}">${big(e.ex, r)}</span></li>`; }).join('')}</ul>
+  <h2>Tes prochains objectifs</h2><p class="soft" style="margin:-8px 8px 12px">Enregistrés, tu n’as rien à régler.</p><ul class="panel list">${done.map(e => { const r = L.recommend(st, e.ex); return `<li class="item"><span><b>${EX[e.ex].name}</b><span class="soft small">${r.why}</span></span><span class="num right ${r.tag === 'plus' ? 'up' : ''}">${big(e.ex, r)}</span></li>`; }).join('')}</ul>
   <p class="soft" style="margin:20px 4px">Prochaine séance : ${L.nameOf(L.nextType(st))}.</p><button class="btn" data-act="closeSummary">Retour à l’accueil</button>`;
 }
 

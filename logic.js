@@ -109,7 +109,9 @@ export function recommend(st, ex, now = Date.now()) {
     const w = lighter(l.w, step);
     if (!better(b) && !better(c) && w < l.w) return { w, r: d.hi, tag: 'moins', why: 'Trois séances sans progrès : baisse de 10 % pour mieux repartir.' };
   }
-  return { w: l.w, r: Math.min(d.hi, Math.max(d.lo, l.reps[0])), tag: 'pareil', why: `Même charge. Essaie d’ajouter une répétition, jusqu’à ${d.hi}.` };
+  // Objectif de chaque série : une répétition de plus que la dernière fois, sans dépasser le haut de la fourchette.
+  const goals = l.reps.map(r => Math.min(d.hi, Math.max(d.lo, r + 1))), same = goals.every(g => g === goals[0]);
+  return { w: l.w, r: goals[0], goals, tag: 'pareil', why: `Même charge, objectif ${same ? `${goals[0]} à chaque série` : goals.join(', ')}.` };
 }
 
 // Record : charge plus lourde, ou plus de répétitions à la charge record.

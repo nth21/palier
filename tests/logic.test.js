@@ -86,3 +86,14 @@ test('charge fixée à la main', () => {
   assert.deepEqual(L.parseBackup(JSON.stringify(s)).loads, { presse: 80 }); assert.throws(() => L.parseBackup(JSON.stringify({ ...s, loads: { presse: 'x' } })));
   s.loads = {}; s.sessions.push({ t: now, type: 'leg', entries: [{ ex: 'presse', base: 'presse', planned: 3, sets: three(80, 12, 12, 12).map(([w, r]) => ({ w, r })) }] }); assert.equal(L.recommend(s, 'presse', now).w, 85);
 });
+
+test('objectifs automatiques : une répétition de plus, puis la charge monte', () => {
+  const r = L.recommend(st('presse', three(40, 12, 10, 9)), 'presse', now); assert.deepEqual([r.w, r.goals], [40, [12, 11, 10]]);
+  // un trimestre où chaque objectif est atteint, sans aucun réglage
+  const s = L.emptyState(), seen = []; s.sessions = Array(6).fill({ t: 1, type: 'pull', entries: [] });
+  for (let i = 0; i < 12; i++) {
+    const t = now + i * 7 * L.DAY, g = L.recommend(s, 'presse', t), reps = [0, 1, 2].map(k => g.goals?.[k] ?? g.r); seen.push([g.w, reps[0]]);
+    s.sessions = [...s.sessions, { t, type: 'leg', entries: [{ ex: 'presse', base: 'presse', planned: 3, sets: reps.map(x => ({ w: g.w, r: x })) }] }];
+  }
+  assert.deepEqual(seen, [40, 45, 50].flatMap(w => [8, 9, 10, 11, 12].map(x => [w, x])).slice(0, 12));
+});
