@@ -8,7 +8,10 @@ try {
   const raw = localStorage.getItem(KEY);
   if (raw) { try { st = { ...st, ...JSON.parse(raw) }; } catch { broken = raw; localStorage.setItem(KEY + '-abime', raw); } }
 } catch { /* stockage indisponible : signalé à la première sauvegarde */ }
-let form = null, skipInstall = false, tab = 'seance', inSession = false, draft = null, summary = null, picked = {}, timer = null, tick, lock, audio, installEvt;
+let form = null, skipInstall = false, tab = 'seance', inSession = false, draft = null, summary = null, picked = {}, timer = null, tick, lock, audio, installEvt, intro = null;
+// Après une mise à jour, la page se recharge seule : on ne rejoue pas l'ouverture.
+let reloaded = null; try { reloaded = sessionStorage.getItem('reprise'); sessionStorage.removeItem('reprise'); } catch { /* sans importance */ }
+if (reloaded != null) $('#splash').hidden = true;
 
 const f = n => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const day = (t, o = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString('fr-FR', o);
@@ -39,6 +42,36 @@ function save() {
 let toastT;
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
 const hush = () => $('#toast').classList.remove('on');
+
+/* ---------- ouverture ---------- */
+const PATH = [[40, 440], [128, 398], [96, 352], [176, 318], [146, 268], [196, 232], [186, 196], [205, 134]];
+function montagne() {
+  const n = st.sessions.length, c = L.climb(n), [a, b] = [PATH[c.leg], PATH[c.leg + 1]], me = a.map((v, i) => Math.round(v + (b[i] - v) * c.part)), top = c.last && c.part === 1, line = p => p.map(x => x.join(' ')).join('L');
+  const next = top ? 'Cent séances. La prochaine ouvre une nouvelle montagne.' : `${c.last ? 'Sommet' : 'Prochain camp'} dans ${c.left} séance${c.left > 1 ? 's' : ''}.${c.peak > 1 ? ` Montagne n° ${c.peak}.` : ''}`;
+  return `<section class="intro ${$('#splash').hidden ? 'seen' : ''}"><h1 class="peak">${top ? 'Sommet atteint' : n ? `<span class="num">${n}</span><small>séance${n > 1 ? 's' : ''}</small>` : 'Au pied de la montagne'}</h1><p class="soft">${next}</p>
+  <svg class="mont art" viewBox="0 100 390 380" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="M-400 480V430L-60 420 0 400 60 330 100 350 205 130 250 200 285 165 390 340 470 400 800 430V480z" fill="#1b1b1f"/><path d="M205 130l-34 71 22-10 14 20 20-18 24 9z" fill="#d9d9de"/>
+  <path d="M${line(PATH)}" fill="none" stroke="#66666e" stroke-width="4" stroke-dasharray="1 10" stroke-linecap="round"/>${PATH.slice(1, -1).map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5" fill="${i < c.leg ? '#fff' : '#1b1b1f'}" stroke="${i < c.leg ? '#fff' : '#77777f'}" stroke-width="2.5"/>`).join('')}
+  ${n ? `<path class="route" pathLength="1" d="M${line([...PATH.slice(0, c.leg + 1), me])}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+  <g class="ici"><circle cx="${me[0]}" cy="${me[1]}" r="19" fill="#fff" opacity=".2"/><circle cx="${me[0]}" cy="${me[1]}" r="9" fill="#fff" stroke="#000" stroke-width="2"/><text x="${me[0] + 27}" y="${me[1] + 13}">Tu es ici</text></g></svg>
+  <button class="btn" data-act="intro" data-v="face">Voir ma séance</button></section>`;
+}
+function face() {
+  const type = L.nextType(st), list = L.lineup(st, type), heat = heatOf(list.map(e => [e.ex, 1])), [side, box] = { push: ['front', '60 90 604 700'], pull: ['back', '784 90 604 700'], leg: ['front', '60 560 604 800'] }[type];
+  return `<section class="intro face">${fig(side, heat, box)}<h1>${L.nameOf(type)}</h1><p class="soft">${PROGRAM[type].about}<br>${list.length} exercices, environ ${L.minutes(st, type)} min</p>
+  <button class="btn" data-act="start" data-v="${type}">C’est parti</button><button class="link" data-act="intro">Voir le détail</button></section>`;
+}
+const opening = () => st.profile && !st.active && !broken ? 'montagne' : null;
+let away = 0;
+document.addEventListener('visibilitychange', () => { // rouverte après trois heures : comme une nouvelle ouverture
+  if (document.hidden) { away = Date.now(); return; }
+  if (!away || Date.now() - away < 108e5 || sheet.open || editing || summary || !opening()) return;
+  const s = $('#splash'), c = s.cloneNode(true); c.hidden = false; s.replaceWith(c); splash(); intro = opening(); tab = 'seance'; picked = {}; render(); scrollTo(0, 0);
+});
+function splash() {
+  const s = $('#splash'); if (s.hidden) return;
+  if (opening()) s.querySelector('p').textContent = `Séance ${st.sessions.length + 1}, ${L.nameOf(L.nextType(st))}`;
+  s.addEventListener('click', () => s.hidden = true); s.addEventListener('animationend', e => { if (e.target === s) s.hidden = true; });
+}
 
 /* ---------- écrans ---------- */
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -163,8 +196,8 @@ function corps() {
 const VIEWS = { seance: home, programme, progres, corps };
 function render(focus) {
   const live = inSession && st.active;
-  app.innerHTML = !st.profile && !st.sessions.length && !standalone() && mobile() && !skipInstall ? welcome() : !st.profile || editing ? profil() : summary ? bilan() : live ? session() : VIEWS[tab]();
-  $('#nav').hidden = !!(live || summary || !st.profile || editing);
+  app.innerHTML = !st.profile && !st.sessions.length && !standalone() && mobile() && !skipInstall ? welcome() : !st.profile || editing ? profil() : summary ? bilan() : live ? session() : intro ? (intro === 'face' ? face() : montagne()) : VIEWS[tab]();
+  $('#nav').hidden = !!(live || summary || !st.profile || editing || intro);
   if (live) { $('.stage').append(timerEl); } else document.body.append(timerEl);
   const onHome = tab === 'seance', type = st.active?.type || picked.type || L.nextType(st);
   $('#nav').className = onHome ? 'home' : '';
@@ -277,9 +310,10 @@ $('#file').addEventListener('change', async e => {
 const go = i => { st.active.i = i; draft = null; save(); render(); scrollTo(0, 0); };
 
 const ACT = {
+  intro: v => { intro = v || null; render(); scrollTo(0, 0); },
   tab: v => { tab = v; picked = {}; render(); scrollTo(0, 0); },
   other: v => { picked.type = v; render(); },
-  start: v => { st.active = { t: Date.now(), type: v, i: 0, entries: L.plan(st, v) }; draft = null; inSession = true; if (!save()) { /* on continue, l'alerte est affichée */ } navigator.storage?.persist?.(); keepAwake(true); render(); scrollTo(0, 0); },
+  start: v => { intro = null; st.active = { t: Date.now(), type: v, i: 0, entries: L.plan(st, v) }; draft = null; inSession = true; if (!save()) { /* on continue, l'alerte est affichée */ } navigator.storage?.persist?.(); keepAwake(true); render(); scrollTo(0, 0); },
   resume: () => { inSession = true; keepAwake(true); render(); scrollTo(0, 0); },
   leave: () => { inSession = false; if (timer?.mode === 'work') stopTimer(); keepAwake(false); render(); scrollTo(0, 0); },
   go: v => { if (timer?.mode === 'work') stopTimer(); go(+v); },
@@ -337,7 +371,7 @@ const ACT = {
   },
   doInstall: async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; sheet.close(); render(); },
   restore: () => $('#file').click(),
-  doRestore: () => { stopTimer(); st = { ...incoming, active: null, backupCount: incoming.sessions.length }; inSession = false; draft = null; save(); sheet.close(); render(); toast('Sauvegarde restaurée'); },
+  doRestore: () => { stopTimer(); intro = null; st = { ...incoming, active: null, backupCount: incoming.sessions.length }; inSession = false; draft = null; save(); sheet.close(); render(); toast('Sauvegarde restaurée'); },
   wipe: () => confirmSheet('Tout effacer ?', 'Tes séances et tes pesées seront supprimées définitivement de ce téléphone.', 'doWipe', 'Tout effacer'),
   doWipe: () => { stopTimer(); st = L.emptyState(); inSession = false; draft = null; save(); sheet.close(); tab = 'seance'; editing = false; render(); toast('Données effacées'); },
   close: () => sheet.close(),
@@ -370,8 +404,9 @@ document.addEventListener('submit', e => {
 });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!st.profile && !form) render(); });
 if ('serviceWorker' in navigator) {
-  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!inSession && !summary && !editing && st.profile) location.reload(); }, { once: true });
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!inSession && !summary && !editing && st.profile) { try { sessionStorage.setItem('reprise', intro || ''); } catch { /* sans importance */ } location.reload(); } }, { once: true });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-render();
+intro = reloaded == null ? opening() : st.profile && !st.active && reloaded || null;
+splash(); render();
 if (broken) toast('Données illisibles : une copie a été mise de côté. Restaure une sauvegarde depuis les réglages.');

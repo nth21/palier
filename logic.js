@@ -156,6 +156,14 @@ export function newRecords(st, session) {
 export function weekStart(now = Date.now()) {
   const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime();
 }
+// Ascension : cent séances pour un sommet, avec un camp à chaque virage du chemin.
+export const CAMPS = [0, 3, 10, 20, 35, 50, 75, 100];
+export function climb(n) {
+  const k = n && n % 100 === 0 ? 100 : n % 100, i = Math.min(CAMPS.length - 2, CAMPS.findLastIndex(c => c <= k));
+  return { peak: Math.ceil(Math.max(1, n) / 100), leg: i, part: (k - CAMPS[i]) / (CAMPS[i + 1] - CAMPS[i]), left: CAMPS[i + 1] - k, last: i === CAMPS.length - 2 };
+}
+// Durée estimée : 40 s par série, le repos prévu, et 5 minutes pour l'échauffement et les changements de machine.
+export const minutes = (st, type) => Math.round((lineup(st, type).reduce((n, e) => n + e.planned * (EX[e.ex].rest + 40), 0) / 60 + 5) / 5) * 5;
 export const thisWeek = (st, now = Date.now()) => st.sessions.filter(s => s.t >= weekStart(now)).length;
 
 export function bodyStats(body, profile) {

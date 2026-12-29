@@ -119,3 +119,9 @@ test('échauffement : gros exercices, une fois par muscle, jamais sous la barre'
 test('exercice ajouté en plus, sans doublon', () => {
   const s = L.emptyState(), a = { i: 0, entries: L.plan(s, 'push') }; assert.equal(L.add(s, a, 'tricepscorde'), 6); assert.equal(L.add(s, a, 'tricepscorde'), -1); assert.equal(a.entries.length, 7); assert.equal(L.plan(s, 'push').length, 6);
 });
+
+test('ascension', () => {
+  const c = n => { const x = L.climb(n); return [x.peak, x.leg, x.part, x.left]; };
+  assert.deepEqual([0, 3, 15, 99, 100, 101].map(c), [[1, 0, 0, 3], [1, 1, 0, 7], [1, 2, .5, 5], [1, 6, .96, 1], [1, 6, 1, 0], [2, 0, 1 / 3, 2]]);
+  const s = L.emptyState(); assert.ok(L.minutes(s, 'push') >= 25 && L.minutes(s, 'push') < 45); s.sessions = Array(6).fill({ type: 'leg', entries: [] }); assert.ok(L.minutes(s, 'push') > 40 && L.minutes(s, 'push') <= 60);
+});
