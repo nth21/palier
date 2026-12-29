@@ -109,3 +109,13 @@ test('gros cran d’haltères : plus de répétitions avant de monter, et pas de
   assert.deepEqual([go(10, 6, 6, 5).w, go(10, 6, 6, 5).goals, go(10, 4, 4, 4).w], [10, [7, 7, 6], 8]);
   const s = three(8, 13, 13, 13); assert.equal(L.recommend(st('incline', s, s, s), 'incline', now).w, 10);
 });
+
+test('échauffement : gros exercices, une fois par muscle, jamais sous la barre', () => {
+  const s = { ...L.emptyState(), loads: { tirage: 60, dcbarre: 50 } }, a = t => ({ i: 0, entries: L.plan(s, t) }), leg = a('leg'), pull = a('pull'), push = a('push');
+  assert.deepEqual(L.warmup(s, leg), [{ w: 20, r: 10 }, { w: 30, r: 5 }]); assert.deepEqual(L.warmup(s, leg, 2), []); assert.deepEqual(L.warmup(s, leg, 5), []);
+  pull.entries[0].sets.push({ w: 60, r: 8 }); assert.deepEqual([L.warmup(s, pull), L.warmup(s, pull, 1)], [[], []]);
+  L.change(push, 'dcbarre'); assert.deepEqual(L.warmup(s, push), [{ w: 25, r: 10 }, { w: 37.5, r: 5 }]); s.loads.dcbarre = 25; assert.deepEqual(L.warmup(s, push), [{ w: 20, r: 10 }]); s.loads.dcbarre = 20; assert.deepEqual(L.warmup(s, push), []);
+});
+test('exercice ajouté en plus, sans doublon', () => {
+  const s = L.emptyState(), a = { i: 0, entries: L.plan(s, 'push') }; assert.equal(L.add(s, a, 'tricepscorde'), 6); assert.equal(L.add(s, a, 'tricepscorde'), -1); assert.equal(a.entries.length, 7); assert.equal(L.plan(s, 'push').length, 6);
+});

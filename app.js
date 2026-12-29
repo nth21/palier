@@ -31,7 +31,7 @@ function heatOf(list) { // [[exercice, intensité]]
   return h;
 }
 const duo = (list, cls = '') => { const h = heatOf(list); return `<div class="bodies ${cls}">${fig('front', h)}${fig('back', h)}</div>`; };
-const I = { seance: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', programme: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', progres: 'M4 19V5M4 19h16M7 15l4-4 3 2 5-6', corps: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v5M12 8h.01', x: 'M6 6l12 12M18 6L6 18' };
+const I = { plus: 'M12 5v14M5 12h14', seance: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', programme: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', progres: 'M4 19V5M4 19h16M7 15l4-4 3 2 5-6', corps: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 4-6 8-6s8 2 8 6', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v5M12 8h.01', x: 'M6 6l12 12M18 6L6 18' };
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch { toast('Enregistrement impossible : la mémoire du navigateur est pleine ou bloquée.'); return false; }
@@ -70,9 +70,11 @@ const big = (ex, r) => isTime(ex) ? `${r.r}<small> s</small>` : `${f(r.w)}<small
 
 function ensureDraft() {
   const e = st.active.entries[st.active.i];
-  if (draft && draft.key === e.ex + st.active.i) return draft;
+  const warm = L.warmup(st, st.active)[e.warm || 0], key = e.ex + st.active.i + (warm ? `w${e.warm || 0}` : '');
+  if (draft && draft.key === key) return draft;
+  if (warm) return draft = { key, ...warm, edit: -1, warm: true };
   const r = L.recommend(st, e.ex), last = e.sets.at(-1), goal = last && last.w !== r.w ? last.r : r.goals?.[e.sets.length] ?? r.goals?.at(-1) ?? r.r;
-  return draft = { key: e.ex + st.active.i, w: last && !st.loads[e.ex] ? last.w : r.w, r: isTime(e.ex) ? r.r : goal, edit: -1 };
+  return draft = { key, w: last && !st.loads[e.ex] ? last.w : r.w, r: isTime(e.ex) ? r.r : goal, edit: -1 };
 }
 
 function dial(o) {
@@ -84,18 +86,19 @@ let warmed = .5;
 function session() {
   const a = st.active, e = a.entries[a.i], d = EX[e.ex], m = MUSCLES[d.muscle], rec = L.recommend(st, e.ex), dr = ensureDraft(), step = L.stepOf(st, e.ex), time = isTime(e.ex);
   const prev = L.logsOf(st, e.ex).at(-1), done = e.sets.length >= e.planned && dr.edit < 0 && !dr.extra, last = a.i === a.entries.length - 1;
-  const n = dr.edit < 0 ? e.sets.length + 1 : dr.edit + 1, r2 = x => Math.round(x * 100) / 100, warm = Math.min(1, .5 + .5 * e.sets.length / e.planned), was = warmed; warmed = warm;
+  const wu = dr.warm ? L.warmup(st, a) : [], wi = e.warm || 0, n = dr.edit < 0 ? e.sets.length + 1 : dr.edit + 1, r2 = x => Math.round(x * 100) / 100, warm = Math.min(1, .5 + .5 * e.sets.length / e.planned), was = warmed; warmed = warm;
   return `<div class="session"><header class="row"><button class="icon" data-act="leave" aria-label="Retour à l’accueil">${icon(I.back)}</button>
   <div class="pips">${a.entries.map((x, i) => `<button class="${i === a.i ? 'now' : ''}" data-act="go" data-v="${i}" aria-label="${EX[x.ex].name}, ${x.sets.length} sur ${x.planned}" ${i === a.i ? 'aria-current="step"' : ''}><i style="--p:${Math.min(1, x.sets.length / x.planned)}"></i></button>`).join('')}</div>
+  <button class="icon" data-act="addSheet" aria-label="Ajouter un exercice">${icon(I.plus)}</button>
   <button class="icon" data-act="how" data-v="${e.ex}" aria-label="Voir l’exercice">${icon(I.info)}</button></header>
   <div class="stage" style="--was:${was};--warm:${warm}">${fig(m.view, heatOf([[e.ex, 1]]), m.box)}</div>
-  <div class="row title"><h1>${d.name}</h1><button class="chip" data-act="change">Changer</button></div><p class="soft why">${prev ? `Dernière fois : ${shortSets(e.ex, prev.sets)}. ` : ''}${rec.why}</p>
+  <div class="row title"><h1>${d.name}</h1><button class="chip" data-act="change">Changer</button></div><p class="soft why">${dr.warm ? `Échauffement ${wi + 1} sur ${wu.length} : léger, sans forcer. Il ne compte pas dans tes progrès.` : `${prev ? `Dernière fois : ${shortSets(e.ex, prev.sets)}. ` : ''}${rec.why}`}</p>
   <div class="dials">${time ? '' : dial({ txt: f(dr.w), unit: d.each ? 'kg par haltère' : 'kg', type: true, act: 'w', minus: r2(dr.w - step), plus: r2(dr.w + step), off: dr.w - step <= 0, l: ['Moins lourd', 'Plus lourd'] })}
-  ${dial({ txt: dr.r, unit: `${time ? 'secondes' : 'rép.'}, vise ${L.rangeOf(st, e.ex).lo} à ${L.ceiling(st, e.ex, dr.w)}`, act: 'r', minus: -1, plus: 1, l: time ? ['5 secondes de moins', '5 secondes de plus'] : ['Une répétition de moins', 'Une répétition de plus'] })}</div>
-  <div class="sets">${e.sets.map((s, i) => `<button class="set num done ${dr.edit === i ? 'edit' : ''}" data-act="edit" data-v="${i}" aria-label="Modifier la série ${i + 1} : ${setTxt(e.ex, s)}">${setTxt(e.ex, s)}</button>`).join('')}${Array.from({ length: Math.max(0, e.planned - e.sets.length) }, (_, i) => `<span class="set">Série ${e.sets.length + i + 1}</span>`).join('')}</div>
-  ${done ? `<button class="btn" data-act="${last ? 'finish' : 'go'}" data-v="${a.i + 1}">${last ? 'Terminer la séance' : 'Exercice suivant'}</button><div class="row under"><button class="link" data-act="extra">Ajouter une série</button></div>`
-    : `<button class="btn" data-act="ok">${dr.edit < 0 ? `Valider la série ${n}` : `Corriger la série ${n}`}</button>
-    <div class="row under">${dr.edit >= 0 ? '<button class="link" data-act="delset">Supprimer cette série</button>' : time ? '<button class="link" data-act="chrono">Lancer le chrono</button>' : '<span></span>'}${last ? '<button class="link" data-act="finish">Terminer la séance</button>' : ''}</div>`}
+  ${dial({ txt: dr.r, unit: `${time ? 'secondes' : 'rép.'}${dr.warm ? ' faciles' : `, vise ${L.rangeOf(st, e.ex).lo} à ${L.ceiling(st, e.ex, dr.w)}`}`, act: 'r', minus: -1, plus: 1, l: time ? ['5 secondes de moins', '5 secondes de plus'] : ['Une répétition de moins', 'Une répétition de plus'] })}</div>
+  <div class="sets">${dr.warm ? wu.map((s, i) => `<span class="set num ${i < wi ? 'done' : ''} ${i === wi ? 'edit' : ''}">${setTxt(e.ex, s)}</span>`).join('') : e.sets.map((s, i) => `<button class="set num done ${dr.edit === i ? 'edit' : ''}" data-act="edit" data-v="${i}" aria-label="Modifier la série ${i + 1} : ${setTxt(e.ex, s)}">${setTxt(e.ex, s)}</button>`).join('')}${dr.warm ? '' : Array.from({ length: Math.max(0, e.planned - e.sets.length) }, (_, i) => `<span class="set">Série ${e.sets.length + i + 1}</span>`).join('')}</div>
+  ${done ? `<button class="btn" data-act="${last ? 'finish' : 'go'}" data-v="${a.i + 1}">${last ? 'Terminer la séance' : 'Exercice suivant'}</button><div class="row under"><button class="link" data-act="extra">Ajouter une série</button>${last ? '<button class="link" data-act="addSheet">Ajouter un exercice</button>' : ''}</div>`
+    : `<button class="btn" data-act="ok">${dr.warm ? 'Échauffement fait' : dr.edit < 0 ? `Valider la série ${n}` : `Corriger la série ${n}`}</button>
+    <div class="row under">${dr.edit >= 0 ? '<button class="link" data-act="delset">Supprimer cette série</button>' : time ? '<button class="link" data-act="chrono">Lancer le chrono</button>' : dr.warm ? '<button class="link" data-act="noWarm">Passer l’échauffement</button>' : e.added && !e.sets.length ? '<button class="link" data-act="unadd">Retirer cet exercice</button>' : '<span></span>'}${last ? '<button class="link" data-act="finish">Terminer la séance</button>' : ''}</div>`}
   </div>`;
 }
 
@@ -190,6 +193,16 @@ function changeSheet(ex, base) {
   open(['<h1>Changer d’exercice</h1>', `<p class="soft" style="margin-top:6px">${live ? `À la place de ${EX[cur].name}, pour aujourd’hui seulement.${e.sets.length ? ` ${e.sets.length > 1 ? `Tes ${e.sets.length} séries déjà faites sont gardées` : 'Ta série déjà faite est gardée'}.` : ''}` : `À la place de ${EX[cur].name}, pour toutes tes prochaines séances.`}</p>
   <h2>Les plus proches</h2><ul class="list">${o.near.map(li).join('')}</ul>${live ? `<h2>Tous les autres</h2><ul class="list">${o.others.map(li).join('')}</ul>` : ''}`]);
 }
+// Exercice en plus, choisi par muscle. Au départ : un muscle de la séance du jour.
+const GROUPS = [...new Set(Object.values(EX).map(x => x.muscle))];
+function addSheet(m) {
+  const taken = st.active.entries.map(e => e.ex), free = g => Object.keys(EX).filter(k => EX[k].muscle === g && !taken.includes(k)), groups = GROUPS.filter(g => free(g).length);
+  if (!groups.includes(m)) m = groups.find(g => g === EX[st.active.entries.at(-1).ex].muscle) || groups[0];
+  open(['<h1>Ajouter un exercice</h1>', `<p class="soft" style="margin-top:6px">En plus du programme, pour aujourd’hui seulement.</p>
+  <div class="choices" role="group" aria-label="Muscle" style="margin-top:16px">${groups.map(g => `<button data-act="addSheet" data-v="${g}" aria-pressed="${g === m}">${g}</button>`).join('')}</div>
+  <ul class="list" style="margin-top:14px">${free(m).map(x => `<li><button class="item" data-act="add" data-v="${x}"><span><b>${EX[x].name}</b><span class="soft small">${L.setsOf(st, x, 3)} × ${range(x)}</span></span><span class="num right">${recTxt(x, L.recommend(st, x))}</span></button></li>`).join('')}</ul>`]);
+  sheet.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+}
 function setLoad(ex, base, w, k) {
   if (!(w > 0 && w <= 500)) return toast('Entre une charge entre 0 et 500 kg.');
   st.loads[ex] = w; afterLoad(ex, base, k);
@@ -243,6 +256,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { if
 /* ---------- actions ---------- */
 function validate() {
   const e = st.active.entries[st.active.i], s = { w: isTime(e.ex) ? 0 : draft.w, r: draft.r };
+  if (draft.warm) { e.warm = (e.warm || 0) + 1; draft = null; save(); render(); startTimer(60); return; }
   if (draft.edit >= 0) { e.sets[draft.edit] = s; draft = null; save(); render(); return; }
   e.sets.push(s); draft = null; save(); render();
   const finished = st.active.i === st.active.entries.length - 1 && e.sets.length >= e.planned;
@@ -276,6 +290,15 @@ const ACT = {
   edit: v => { const s = st.active.entries[st.active.i].sets[v]; if (draft.edit === +v) draft = null; else draft = { ...draft, w: s.w, r: s.r, edit: +v }; render(); },
   delset: () => { st.active.entries[st.active.i].sets.splice(draft.edit, 1); draft = null; save(); render(); },
   extra: () => { draft.extra = true; render(); },
+  noWarm: () => { const a = st.active; a.entries[a.i].warm = 9; draft = null; stopTimer(); save(); render(); },
+  addSheet: v => addSheet(v),
+  add: v => {
+    const a = st.active, i = L.add(st, a, v), all = a.entries.slice(0, -1).every(e => e.sets.length >= e.planned);
+    sheet.close(); if (i < 0) return;
+    if (all) go(i); else { save(); render(); }
+    toast(all ? `${EX[v].name} ajouté` : `${EX[v].name} ajouté à la fin`);
+  },
+  unadd: () => { const a = st.active; if (timer?.mode === 'work') stopTimer(); a.entries.splice(a.i, 1); go(Math.max(0, a.i - 1)); toast('Exercice retiré'); },
   chrono: () => startTimer(draft.r, 'work'),
   more: () => { timer.end += 3e4; timer.total += 30; drawTimer(); },
   skip: () => stopTimer(),
@@ -285,7 +308,7 @@ const ACT = {
     else if (miss) confirmSheet('Terminer maintenant ?', `${miss} exercice${miss > 1 ? 's ne sont pas complets' : ' n’est pas complet'}. Ce que tu as fait sera enregistré.`, 'doFinish', 'Terminer la séance');
     else ACT.doFinish();
   },
-  doFinish: () => { const { t, type, entries } = st.active; for (const e of entries) if (e.sets.length) delete st.loads[e.ex]; summary = { t, end: Date.now(), type, entries }; st.sessions.push(summary); st.active = null; inSession = false; draft = null; picked = {}; stopTimer(); keepAwake(false); save(); sheet.close(); render(); scrollTo(0, 0); },
+  doFinish: () => { const { t, type, entries } = st.active; for (const e of entries) { if (e.sets.length) delete st.loads[e.ex]; delete e.warm; delete e.added; } summary = { t, end: Date.now(), type, entries }; st.sessions.push(summary); st.active = null; inSession = false; draft = null; picked = {}; stopTimer(); keepAwake(false); save(); sheet.close(); render(); scrollTo(0, 0); },
   abandon: () => { st.active = null; inSession = false; draft = null; stopTimer(); keepAwake(false); save(); sheet.close(); render(); },
   closeSummary: () => { summary = null; tab = 'seance'; render(); scrollTo(0, 0); },
   how: (v, d) => how(v, d.base),

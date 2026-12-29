@@ -52,10 +52,25 @@ export function options(ex, taken) {
   const free = k => k !== ex && !taken.includes(k), near = [...new Set([...EX[ex].alt, ...Object.keys(EX).filter(k => EX[k].muscle === EX[ex].muscle)])].filter(free);
   return { near, others: Object.keys(EX).filter(k => free(k) && !near.includes(k)) };
 }
+// Échauffement avant un gros exercice, si son muscle n'a pas encore travaillé dans la séance : 50 % puis 75 % de la charge.
+const BAR = { dcbarre: 20 }; // on ne descend pas sous la barre vide
+export function warmup(st, active, i = active.i) {
+  const e = active.entries[i], d = EX[e.ex];
+  if (d.kind === 'temps' || !isMain(e.ex) || e.sets.length || active.entries.some((x, k) => k !== i && x.sets.length && EX[x.ex].muscle === d.muscle)) return [];
+  const w = recommend(st, e.ex).w, step = stepOf(st, e.ex), at = p => Math.max(BAR[e.ex] || step, round(Math.floor(round(w * p / step)) * step));
+  const a = { w: at(.5), r: 10 }, b = { w: at(.75), r: 5 };
+  return [a, b].filter((x, k) => x.w < w && (!k || x.w > a.w));
+}
+// Ajoute un exercice à la fin de la séance en cours, pour aujourd'hui seulement. Renvoie sa position.
+export function add(st, active, ex) {
+  if (active.entries.some(e => e.ex === ex)) return -1;
+  return active.entries.push({ ex, base: ex, planned: setsOf(st, ex, 3), sets: [], added: true }) - 1;
+}
+
 // Change l'exercice en cours. Les séries déjà faites sont gardées ; le nouveau prend celles qui restent.
 export function change(active, ex) {
   const e = active.entries[active.i];
-  if (!e.sets.length) { e.ex = ex; return; }
+  if (!e.sets.length) { if (EX[ex].muscle !== EX[e.ex].muscle) delete e.warm; e.ex = ex; return; }
   active.entries.splice(active.i + 1, 0, { ex, base: e.base, planned: Math.max(1, e.planned - e.sets.length), sets: [] });
   e.planned = e.sets.length; active.i++;
 }
